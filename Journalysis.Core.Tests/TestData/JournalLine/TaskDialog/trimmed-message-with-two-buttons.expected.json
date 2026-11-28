@@ -1,0 +1,5 @@
+{
+  "Message": "In Revit ist ein schwerwiegender Fehler aufgetreten. Der Vorgang kann nicht fortgesetzt werden.",
+  "DialogId": "TaskDialog_Fatal_Error_Occured",
+  "CommonButtons": ["Yes", "No"]
+}

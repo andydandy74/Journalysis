@@ -1,0 +1,6 @@
+' 0:< TaskDialog "Sie versuchen, eine neue lokale Kopie mit dem gleichen Namen wie eine bereits existierende Datei zu erstellen. Wie möchten Sie vorgehen?"
+'Id : TaskDialog_File_Name_In_Use
+'CommonButtons : Cancel
+'Command Links:
+'1001 : Existierende Kopie überschreiben
+'100 

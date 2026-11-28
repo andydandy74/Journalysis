@@ -1,0 +1,8 @@
+' 0:< TaskDialog "Durch Lösen dieses Modells wird ein unabhängiges Modell erstellt. Sie können Ihre Änderungen nicht mehr mit dem ursprünglichen zentralen Modell synchronisieren.
+'Wie möchten Sie vorgehen?"
+'Id : TaskDialog_Detach_Model_From_Central
+'CommonButtons : Cancel
+'Command Links:
+'1001 : Lösen und Bearbeitungsbereiche beibehalten
+'1002 : Lösen und Bearbeitungsbereiche verwerfen
+'DefaultButton : 1001 
