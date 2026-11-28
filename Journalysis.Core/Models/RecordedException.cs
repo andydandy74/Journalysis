@@ -39,6 +39,17 @@ public sealed class RecordedException
     public string? Event { get; internal set; }
 
     /// <summary>
+    /// Gets whether the source line explicitly identified this exception as first-chance.
+    /// </summary>
+    /// <remarks>
+    /// <see langword="true"/> only when the source text contains the Clarity add-in's
+    /// <c>CLARITY: First Chance Exception: </c> marker; <see langword="null"/> when no
+    /// first-chance marker was observed. <see langword="null"/> does not mean the
+    /// exception was confirmed to be unhandled.
+    /// </remarks>
+    public bool? IsFirstChance { get; internal set; }
+
+    /// <summary>
     /// Gets the journal line that introduced this exception record.
     /// </summary>
     public JournalLine JournalLine { get; }

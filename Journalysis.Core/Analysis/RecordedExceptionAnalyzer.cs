@@ -324,11 +324,17 @@ internal static class RecordedExceptionAnalyzer
     /// <param name="line">Source timestamp line.</param>
     /// <remarks>
     /// Supports CLARITY first-chance format, ApplicationException handler format,
-    /// ArchiveException markers, and fatal ExceptionCode markers.
+    /// ArchiveException markers, and fatal ExceptionCode markers. Lines carrying the
+    /// CLARITY first-chance marker also set <see cref="RecordedException.IsFirstChance"/>.
     /// </remarks>
     private static void ParseTimeStampLine(RecordedException exception, JournalTimeStampLine line)
     {
         var description = line.Description ?? string.Empty;
+
+        if (description.Contains("CLARITY: First Chance Exception: ", StringComparison.Ordinal))
+        {
+            exception.IsFirstChance = true;
+        }
 
         var lp1 = description.Split(
             new[] { "ApplicationException is being thrown on behalf of the function <" },

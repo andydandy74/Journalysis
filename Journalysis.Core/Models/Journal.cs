@@ -131,6 +131,8 @@ public sealed class Journal
     private IReadOnlyList<JournalApiMessageLine>? _apiErrors;
     private DateTime? _date;
     private bool _dateInitialized;
+    private int _firstChanceExceptionCount;
+    private bool _firstChanceExceptionCountInitialized;
     private GuiResourceTimeline? _guiResourceTimeline;
     private bool? _isInPlaybackMode;
     private IReadOnlyList<LoadedAssembly>? _loadedAssemblies;
@@ -777,6 +779,29 @@ public sealed class Journal
     /// Analysis is performed on first access and then cached.
     /// </summary>
     public int RecordedExceptionCount => RecordedExceptions.Count;
+
+    /// <summary>
+    /// Gets the number of recorded exceptions explicitly marked as first-chance.
+    /// Analysis is performed on first access and then cached.
+    /// </summary>
+    /// <remarks>
+    /// Only the Clarity add-in's <c>CLARITY: First Chance Exception: </c> marker is
+    /// recognized; exceptions without that marker are not counted.
+    /// </remarks>
+    public int FirstChanceExceptionCount
+    {
+        get
+        {
+            if (!_firstChanceExceptionCountInitialized)
+            {
+                _firstChanceExceptionCount =
+                    RecordedExceptions.Count(x => x.IsFirstChance == true);
+                _firstChanceExceptionCountInitialized = true;
+            }
+
+            return _firstChanceExceptionCount;
+        }
+    }
 
     /// <summary>
     /// Gets recorded exceptions inferred from timestamp/API/comment lines.
