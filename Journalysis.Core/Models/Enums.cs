@@ -186,6 +186,57 @@ public enum JournalDebugInfoType
 }
 
 /// <summary>
+/// Standard buttons recorded in a TaskDialog's CommonButtons line.
+/// </summary>
+/// <remarks>
+/// Member names and values mirror Revit's Autodesk.Revit.UI.TaskDialogCommonButtons.
+/// Unknown is a Journalysis fallback for button names not yet recognized.
+/// </remarks>
+public enum JournalTaskDialogCommonButton
+{
+    /// <summary>
+    /// No common button.
+    /// </summary>
+    None = 0,
+
+    /// <summary>
+    /// OK button.
+    /// </summary>
+    Ok = 1,
+
+    /// <summary>
+    /// Yes button.
+    /// </summary>
+    Yes = 2,
+
+    /// <summary>
+    /// No button.
+    /// </summary>
+    No = 4,
+
+    /// <summary>
+    /// Cancel button.
+    /// </summary>
+    Cancel = 8,
+
+    /// <summary>
+    /// Retry button.
+    /// </summary>
+    Retry = 16,
+
+    /// <summary>
+    /// Close button.
+    /// </summary>
+    Close = 32,
+
+    /// <summary>
+    /// Button name not recognized by Journalysis. The value is deliberately
+    /// outside Autodesk's power-of-two sequence so future API buttons do not collide.
+    /// </summary>
+    Unknown = 1_000_000
+}
+
+/// <summary>
 /// Identifies the category of a parsed journal record.
 /// </summary>
 /// <remarks>
@@ -293,6 +344,13 @@ public enum JournalLineKind
     /// Sections are documented by <see cref="JournalSystemInformationType"/>.
     /// </summary>
     SystemInformation,
+
+    /// <summary>
+    /// Multi-line TaskDialog comment recording a message, dialog id, standard
+    /// buttons, optional command links, and an optional default button.
+    /// Standard button names are documented by <see cref="JournalTaskDialogCommonButton"/>.
+    /// </summary>
+    TaskDialog,
 
     /// <summary>
     /// Timestamp comment that starts a new logical block and can carry a marker

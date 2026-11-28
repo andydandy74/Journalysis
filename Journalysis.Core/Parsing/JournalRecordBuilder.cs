@@ -108,6 +108,14 @@ internal static class JournalRecordBuilder
             return;
         }
 
+        if (line.Length > 1 &&
+            line[1] != ' ' &&
+            previous is JournalTaskDialogLine)
+        {
+            previous.RawText += " " + line[1..];
+            return;
+        }
+
         if (line.StartsWith("' ", StringComparison.Ordinal) &&
             previous is JournalCommentLine &&
             !line.Contains(":<", StringComparison.Ordinal))
@@ -336,6 +344,12 @@ internal static class JournalRecordBuilder
         if (line.StartsWith("' [Jrn.ExternalEventExecution]", StringComparison.Ordinal))
         {
             records.Add(new JournalExternalEventLine(state.PhysicalLineNumber, line, state.CurrentBlock));
+            return true;
+        }
+
+        if (line.Contains(":< TaskDialog \"", StringComparison.Ordinal))
+        {
+            records.Add(new JournalTaskDialogLine(state.PhysicalLineNumber, line, state.CurrentBlock));
             return true;
         }
 

@@ -58,7 +58,7 @@ internal static class JournalLineParser
                 break;
 
             case JournalDataLine data:
-                ParseData(data);
+                ParseData(data, context);
                 break;
 
             case JournalDirectiveLine directive:
@@ -91,6 +91,10 @@ internal static class JournalLineParser
 
             case JournalSystemInformationLine systemInformation:
                 ParseSystemInformation(systemInformation, context);
+                break;
+
+            case JournalTaskDialogLine taskDialog:
+                ParseTaskDialog(taskDialog, context);
                 break;
 
             case JournalTimeStampLine timeStamp:
@@ -734,7 +738,8 @@ internal static class JournalLineParser
     /// Extracts <see cref="JournalDataLine.Key"/> and value tokens.
     /// </summary>
     /// <param name="line">Data record.</param>
-    private static void ParseData(JournalDataLine line)
+    /// <param name="context">Shared parse context.</param>
+    private static void ParseData(JournalDataLine line, JournalParseContext context)
     {
         const string dataPrefix = "Jrn.Data";
 
@@ -809,6 +814,16 @@ internal static class JournalLineParser
             line,
             rawText[(index + 1)..],
             line.Values);
+
+        if (string.Equals(line.Key, "TaskDialogResult", StringComparison.Ordinal) &&
+            context.LastTaskDialogLine is { } taskDialog)
+        {
+            taskDialog.TaskDialogResultLine = line;
+            if (line.Values.Count > 1)
+            {
+                taskDialog.TaskDialogResult = line.Values[1];
+            }
+        }
     }
 
     /// <summary>
@@ -1509,6 +1524,255 @@ internal static class JournalLineParser
     }
 
     /// <summary>
+    /// Parses a merged TaskDialog record into its message and button fields.
+    /// </summary>
+    /// <param name="line">TaskDialog record to populate.</param>
+    /// <param name="context">Shared parse context.</param>
+    private static void ParseTaskDialog(JournalTaskDialogLine line, JournalParseContext context)
+    {
+        context.LastTaskDialogLine = line;
+        var rawText = line.RawText;
+
+        var messageStart = rawText.IndexOf('"');
+        if (messageStart >= 0)
+        {
+            messageStart++;
+            var idIndex = rawText.IndexOf("Id : ", messageStart, StringComparison.Ordinal);
+            var searchEnd = idIndex > messageStart ? idIndex : rawText.Length;
+            var messageEnd = rawText.LastIndexOf('"', searchEnd - 1);
+
+            if (messageEnd >= messageStart)
+            {
+                line.Message = rawText[messageStart..messageEnd].Trim();
+            }
+        }
+
+        var markers = new[]
+        {
+            "Id : ",
+            "CommonButtons : ",
+            "Command Links:",
+            "DefaultButton : "
+        };
+
+        var dialogId = GetTaskDialogSection(rawText, markers, 0);
+        if (dialogId.Length > 0)
+        {
+            if (dialogId.IndexOf(' ') >= 0)
+            {
+                throw new FormatException(BuildParseErrorMessage(
+                    line,
+                    "TaskDialog id is incomplete."));
+            }
+
+            line.DialogId = dialogId;
+        }
+
+        var commonButtons = GetTaskDialogSection(rawText, markers, 1);
+        if (commonButtons.Length > 0)
+        {
+            var buttons = new List<JournalTaskDialogCommonButton>();
+            foreach (var token in commonButtons.Split(','))
+            {
+                var name = token.Trim();
+                if (name.Length == 0 || name.IndexOf(' ') >= 0)
+                {
+                    throw new FormatException(BuildParseErrorMessage(
+                        line,
+                        "TaskDialog common button name is incomplete."));
+                }
+
+                buttons.Add(ParseTaskDialogCommonButton(name));
+            }
+
+            line.CommonButtons = buttons;
+        }
+
+        var commandLinks = GetTaskDialogSection(rawText, markers, 2);
+        if (commandLinks.Length > 0)
+        {
+            line.CommandLinks = ParseTaskDialogCommandLinks(commandLinks, line);
+        }
+
+        var defaultButton = GetTaskDialogSection(rawText, markers, 3);
+        if (defaultButton.Length > 0)
+        {
+            line.DefaultButton = defaultButton;
+        }
+
+        if (line.Message is null)
+        {
+            throw new FormatException(BuildParseErrorMessage(
+                line,
+                "TaskDialog message has no closing quote."));
+        }
+
+        if (line.DialogId is null)
+        {
+            throw new FormatException(BuildParseErrorMessage(
+                line,
+                "TaskDialog id is missing or empty."));
+        }
+
+        if (line.CommonButtons is null)
+        {
+            throw new FormatException(BuildParseErrorMessage(
+                line,
+                "TaskDialog common buttons are missing."));
+        }
+    }
+
+    /// <summary>
+    /// Parses the Command Links section, throwing when a link id is missing or truncated.
+    /// </summary>
+    private static IReadOnlyList<JournalTaskDialogCommandLink> ParseTaskDialogCommandLinks(
+        string section,
+        JournalTaskDialogLine line)
+    {
+        var links = new List<JournalTaskDialogCommandLink>();
+        var position = 0;
+
+        while (true)
+        {
+            while (position < section.Length && section[position] == ' ')
+            {
+                position++;
+            }
+
+            if (position >= section.Length)
+            {
+                break;
+            }
+
+            var idStart = position;
+            while (position < section.Length && char.IsDigit(section[position]))
+            {
+                position++;
+            }
+
+            if (position == idStart)
+            {
+                throw new FormatException(BuildParseErrorMessage(
+                    line,
+                    "TaskDialog command link id is missing."));
+            }
+
+            var id = section[idStart..position];
+
+            while (position < section.Length && section[position] == ' ')
+            {
+                position++;
+            }
+
+            if (position >= section.Length || section[position] != ':')
+            {
+                throw new FormatException(BuildParseErrorMessage(
+                    line,
+                    $"TaskDialog command link id '{id}' is incomplete."));
+            }
+
+            position++;
+            var labelStart = position;
+            var nextId = section.Length;
+
+            for (var i = position; i < section.Length; i++)
+            {
+                if (!char.IsDigit(section[i]))
+                {
+                    continue;
+                }
+
+                if (HasCommandLinkColon(section, i))
+                {
+                    nextId = i;
+                    break;
+                }
+
+                throw new FormatException(BuildParseErrorMessage(
+                    line,
+                    "TaskDialog command link id is truncated."));
+            }
+
+            links.Add(new JournalTaskDialogCommandLink(
+                id,
+                section[labelStart..nextId].Trim()));
+            position = nextId;
+        }
+
+        return links;
+    }
+
+    /// <summary>
+    /// Returns whether a digit run is followed by a colon, marking the next link id.
+    /// </summary>
+    private static bool HasCommandLinkColon(string section, int digitStart)
+    {
+        var i = digitStart;
+        while (i < section.Length && char.IsDigit(section[i]))
+        {
+            i++;
+        }
+
+        while (i < section.Length && section[i] == ' ')
+        {
+            i++;
+        }
+
+        return i < section.Length && section[i] == ':';
+    }
+
+    /// <summary>
+    /// Returns the text following one TaskDialog section marker, stopping before the next one.
+    /// </summary>
+    private static string GetTaskDialogSection(
+        string rawText,
+        string[] markers,
+        int index)
+    {
+        var marker = markers[index];
+        var start = rawText.IndexOf(marker, StringComparison.Ordinal);
+        if (start < 0)
+        {
+            return string.Empty;
+        }
+
+        start += marker.Length;
+        var end = rawText.Length;
+
+        for (var i = 0; i < markers.Length; i++)
+        {
+            if (i == index)
+            {
+                continue;
+            }
+
+            var next = rawText.IndexOf(markers[i], start, StringComparison.Ordinal);
+            if (next >= 0 && next < end)
+            {
+                end = next;
+            }
+        }
+
+        return rawText[start..end].Trim();
+    }
+
+    /// <summary>
+    /// Maps a recorded common-button name to its enum value.
+    /// </summary>
+    private static JournalTaskDialogCommonButton ParseTaskDialogCommonButton(string token) =>
+        token.ToUpperInvariant() switch
+        {
+            "NONE" => JournalTaskDialogCommonButton.None,
+            "OK" => JournalTaskDialogCommonButton.Ok,
+            "YES" => JournalTaskDialogCommonButton.Yes,
+            "NO" => JournalTaskDialogCommonButton.No,
+            "CANCEL" => JournalTaskDialogCommonButton.Cancel,
+            "RETRY" => JournalTaskDialogCommonButton.Retry,
+            "CLOSE" => JournalTaskDialogCommonButton.Close,
+            _ => JournalTaskDialogCommonButton.Unknown
+        };
+
+    /// <summary>
     /// Extracts timestamp marker, datetime, description, and debug category.
     /// </summary>
     /// <param name="line">Timestamp record.</param>
@@ -1925,6 +2189,7 @@ internal static class JournalLineParser
     /// <summary>
     /// Appends comma-separated journal values to a destination collection.
     /// </summary>
+    /// <param name="line">Source journal record used for parse-error reporting.</param>
     /// <param name="text">Raw comma-separated text segment.</param>
     /// <param name="values">Destination value collection.</param>
     /// <remarks>

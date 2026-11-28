@@ -8,7 +8,7 @@ namespace Journalysis.Core.Models;
 /// Represents a single command entry (<c>ShortcutItem</c>) in a Revit keyboard shortcuts file.
 /// </summary>
 /// <remarks>
-/// Instances are created by <see cref="KeyboardShortcutsParser"/> while parsing a shortcuts file.
+/// Instances are created by <see cref="Journalysis.Core.Parsing.KeyboardShortcutsParser"/> while parsing a shortcuts file.
 /// The supplied shortcut and path sequences are materialized during construction.
 /// </remarks>
 public sealed class KeyboardShortcutCommand

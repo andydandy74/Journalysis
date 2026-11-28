@@ -1,0 +1,13 @@
+{
+  "LineCount": 4,
+  "Message": "Durch Lösen dieses Modells wird ein unabhängiges Modell erstellt. Sie können Ihre Änderungen nicht mehr mit dem ursprünglichen zentralen Modell synchronisieren. Wie möchten Sie vorgehen?",
+  "DialogId": "TaskDialog_Detach_Model_From_Central",
+  "TaskDialogResult": "Lösen und Bearbeitungsbereiche beibehalten",
+  "TaskDialogResultLineNumber": 11,
+  "DataKey": "TaskDialogResult",
+  "DataValues": [
+    "Durch Lösen dieses Modells wird ein unabhängiges Modell erstellt. Sie können Ihre Änderungen nicht mehr mit dem ursprünglichen zentralen Modell synchronisieren. Wie möchten Sie vorgehen?",
+    "Lösen und Bearbeitungsbereiche beibehalten",
+    "1001"
+  ]
+}

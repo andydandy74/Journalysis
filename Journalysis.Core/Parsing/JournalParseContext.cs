@@ -61,6 +61,11 @@ internal sealed class JournalParseContext
     public int? InitialVmUsed { get; set; }
 
     /// <summary>
+    /// Gets or sets the most recently parsed TaskDialog record, used to link results.
+    /// </summary>
+    public JournalTaskDialogLine? LastTaskDialogLine { get; set; }
+
+    /// <summary>
     /// Gets or sets the parsed machine name.
     /// </summary>
     public string? MachineName { get; set; }

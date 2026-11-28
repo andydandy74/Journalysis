@@ -1,0 +1,14 @@
+' 0:< TaskDialog "Durch Lösen dieses Modells wird ein unabhängiges Modell erstellt. Sie können Ihre Änderungen nicht mehr mit dem ursprünglichen zentralen Modell synchronisieren.
+'Wie möchten Sie vorgehen?"
+'Id : TaskDialog_Detach_Model_From_Central
+'CommonButtons : Cancel
+'Command Links:
+'1001 : Lösen und Bearbeitungsbereiche beibehalten
+'1002 : Lösen und Bearbeitungsbereiche verwerfen
+'DefaultButton : 1001 
+' 0:< Initial VM: Avail 134213254 MB, Used 29 MB, Peak 29; RAM: Avail 14084 MB, Used 123 MB, Peak 29 
+'H 20-Oct-2026 18:48:58.558;   0:< 
+Jrn.Data  _
+        "TaskDialogResult"  , "Durch Lösen dieses Modells wird ein unabhängiges Modell erstellt. Sie können Ihre Änderungen nicht mehr mit dem ursprünglichen zentralen Modell synchronisieren." & vbLf & "Wie möchten Sie vorgehen?" ,  _
+         "Lösen und Bearbeitungsbereiche beibehalten"  _
+        , "1001" 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Serialization;
 
 namespace Journalysis.Core.Models;
 
@@ -177,6 +178,7 @@ public abstract class JournalLine
     /// <summary>
     /// Gets the parent journal that owns this record.
     /// </summary>
+    [JsonIgnore]
     public Journal? Journal { get; internal set; }
 
     /// <summary>
@@ -192,6 +194,7 @@ public abstract class JournalLine
     /// Once a journal is assigned, the result is computed on first access and
     /// cached, including when the result is <see langword="null"/>.
     /// </remarks>
+    [JsonIgnore]
     public JournalLine? Next
     {
         get
@@ -234,6 +237,7 @@ public abstract class JournalLine
     /// Once a journal is assigned, the result is computed on first access and
     /// cached, including when the result is <see langword="null"/>.
     /// </remarks>
+    [JsonIgnore]
     public JournalLine? Previous
     {
         get
@@ -756,6 +760,61 @@ public sealed class JournalSystemInformationLine : JournalLine
     /// </summary>
     public string? Value { get; set; }
 }
+
+/// <summary>
+/// Parsed multi-line TaskDialog comment.
+/// </summary>
+public sealed class JournalTaskDialogLine : JournalLine
+{
+    public JournalTaskDialogLine(int number, string rawText, int block) : base(number, rawText, block)
+    {
+    }
+
+    /// <summary>
+    /// Gets or sets the standard buttons from the CommonButtons line, when present.
+    /// </summary>
+    public IReadOnlyList<JournalTaskDialogCommonButton>? CommonButtons { get; set; }
+
+    /// <summary>
+    /// Gets or sets the custom command links listed after Command Links:, when present.
+    /// </summary>
+    public IReadOnlyList<JournalTaskDialogCommandLink>? CommandLinks { get; set; }
+
+    /// <summary>
+    /// Gets or sets the default button value from the DefaultButton line, either
+    /// a command-link id or a standard button name, when present.
+    /// </summary>
+    public string? DefaultButton { get; set; }
+
+    /// <summary>
+    /// Gets or sets the dialog identifier from the Id line, when present.
+    /// </summary>
+    public string? DialogId { get; set; }
+
+    public override JournalLineKind Kind => JournalLineKind.TaskDialog;
+
+    /// <summary>
+    /// Gets or sets the clicked button label from the TaskDialogResult data line.
+    /// </summary>
+    public string? TaskDialogResult { get; set; }
+
+    /// <summary>
+    /// Gets or sets the data line that supplied <see cref="TaskDialogResult"/>, when available.
+    /// </summary>
+    public JournalDataLine? TaskDialogResultLine { get; set; }
+
+    /// <summary>
+    /// Gets or sets the dialog message text, joined from all message lines with spaces.
+    /// </summary>
+    public string? Message { get; set; }
+}
+
+/// <summary>
+/// A custom TaskDialog button with its recorded id and label text.
+/// </summary>
+/// <param name="Id">Recorded button id, for example 1001.</param>
+/// <param name="Text">Recorded button label text.</param>
+public sealed record JournalTaskDialogCommandLink(string Id, string Text);
 
 /// <summary>
 /// Parsed timestamp record that begins a new logical block.
