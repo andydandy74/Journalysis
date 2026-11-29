@@ -8,7 +8,7 @@ namespace Journalysis.Core.Models;
 /// </summary>
 /// <remarks>
 /// Instances are built from startup API messages or explicit assembly-load comments.
-/// Related API messages may be attached by analysis correlation rules.
+/// Related journal records may be attached by analysis correlation rules.
 /// No assembly loading or file-system validation is performed.
 /// </remarks>
 public sealed class LoadedAssembly
@@ -58,8 +58,8 @@ public sealed class LoadedAssembly
     /// Gets the journal records associated with this assembly.
     /// </summary>
     /// <remarks>
-    /// The first entry is the initial event passed to the constructor.
-    /// Additional events may be appended by analysis correlation rules.
+    /// Sorted by physical line number by analysis after correlation. The record
+    /// passed to the constructor is included and is not necessarily the first entry.
     /// </remarks>
     public List<JournalLine> Events { get; }
 
@@ -74,6 +74,20 @@ public sealed class LoadedAssembly
     public string? Guid { get; set; }
 
     /// <summary>
+    /// Gets the recorded exceptions correlated with this assembly.
+    /// </summary>
+    /// <remarks>
+    /// Populated by analysis using the application GUID first and, when that is
+    /// missing, the application name.
+    /// </remarks>
+    public List<RecordedException> RelatedExceptions { get; } = [];
+
+    /// <summary>
+    /// Gets the number of recorded exceptions correlated with this assembly.
+    /// </summary>
+    public int RelatedExceptionCount => RelatedExceptions.Count;
+
+    /// <summary>
     /// Gets the application name from an API message or the assembly name
     /// from an assembly-load comment.
     /// </summary>
@@ -83,6 +97,16 @@ public sealed class LoadedAssembly
     /// Gets the assembly path as recorded in journal text.
     /// </summary>
     public string Path { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the assembly's vendor is not Autodesk (ADSK).
+    /// </summary>
+    /// <remarks>
+    /// Assigned by analysis from <see cref="Vendor"/> using a case-insensitive comparison.
+    /// When <see cref="Vendor"/> is missing, a correlated external event's vendor ID is used.
+    /// A missing vendor counts as third party.
+    /// </remarks>
+    public bool ThirdParty { get; internal set; }
 
     /// <summary>
     /// Gets the vendor name when available.

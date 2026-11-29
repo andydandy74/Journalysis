@@ -135,7 +135,7 @@ public sealed class Journal
     private bool _firstChanceExceptionCountInitialized;
     private GuiResourceTimeline? _guiResourceTimeline;
     private bool? _isInPlaybackMode;
-    private IReadOnlyList<LoadedAssembly>? _loadedAssemblies;
+    private LinkedAnalysisResult? _assemblyExceptionAnalysis;
     private IReadOnlyList<LoadedModel>? _loadedModels;
     private MemoryMetricsTimeline? _memoryMetricsTimeline;
     private int? _maxGdiObjectsUsed;
@@ -156,7 +156,6 @@ public sealed class Journal
     private bool _minRamAvailableInitialized;
     private int? _minVmAvailable;
     private bool _minVmAvailableInitialized;
-    private IReadOnlyList<RecordedException>? _recordedExceptions;
     private TimeSpan? _sessionTime;
     private bool _sessionTimeInitialized;
     private TimeSpan? _startupTime;
@@ -499,17 +498,24 @@ public sealed class Journal
     public IReadOnlyList<JournalLine> Lines { get; }
 
     /// <summary>
+    /// Gets the cached paired analysis of loaded assemblies and recorded exceptions.
+    /// </summary>
+    private LinkedAnalysisResult GetAssemblyExceptionAnalysis() =>
+        _assemblyExceptionAnalysis ??= LoadedAssemblyExceptionAnalyzer.Analyze(this);
+
+    /// <summary>
     /// Gets the number of loaded assemblies inferred from the journal.
     /// Analysis is performed on first access and then cached.
     /// </summary>
     public int LoadedAssemblyCount => LoadedAssemblies.Count;
 
     /// <summary>
-    /// Gets loaded add-in assemblies inferred from API messages.
+    /// Gets loaded add-in assemblies inferred from API messages, with correlated
+    /// recorded exceptions attached.
     /// Analysis is performed on first access and then cached.
     /// </summary>
     public IReadOnlyList<LoadedAssembly> LoadedAssemblies =>
-        _loadedAssemblies ??= LoadedAssemblyAnalyzer.GetLoadedAssemblies(this);
+        GetAssemblyExceptionAnalysis().Assemblies;
 
     /// <summary>
     /// Gets the number of loaded models detected in the journal.
@@ -804,11 +810,12 @@ public sealed class Journal
     }
 
     /// <summary>
-    /// Gets recorded exceptions inferred from timestamp/API/comment lines.
+    /// Gets recorded exceptions inferred from timestamp/API/comment lines, with
+    /// correlated loaded assemblies attached.
     /// Analysis is performed on first access and then cached.
     /// </summary>
     public IReadOnlyList<RecordedException> RecordedExceptions =>
-        _recordedExceptions ??= RecordedExceptionAnalyzer.GetRecordedExceptions(this);
+        GetAssemblyExceptionAnalysis().Exceptions;
 
     /// <summary>
     /// Gets the session duration computed from the first and last timestamp values.
@@ -931,6 +938,13 @@ public sealed class Journal
                     (preserveTimeStamps && line is JournalTimeStampLine))
                 .Select(line => line.RawText));
     }
+
+    /// <summary>
+    /// Gets the number of loaded assemblies whose vendor is not Autodesk (ADSK).
+    /// Analysis is performed on first access and then cached.
+    /// </summary>
+    public int ThirdPartyLoadedAssemblyCount =>
+        LoadedAssemblies.Count(assembly => assembly.ThirdParty);
 
     public override string ToString() => nameof(Journal);
 

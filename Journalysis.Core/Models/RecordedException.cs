@@ -55,6 +55,15 @@ public sealed class RecordedException
     public JournalLine JournalLine { get; }
 
     /// <summary>
+    /// Gets the loaded assembly that reported this exception, when correlated.
+    /// </summary>
+    /// <remarks>
+    /// Assigned by analysis from the application GUID first and, when that is
+    /// missing, the application name.
+    /// </remarks>
+    public LoadedAssembly? LoadedAssembly { get; internal set; }
+
+    /// <summary>
     /// Gets the parsed exception message text, when available.
     /// </summary>
     public string? Message { get; internal set; }

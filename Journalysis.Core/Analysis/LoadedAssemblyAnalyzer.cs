@@ -11,11 +11,14 @@ namespace Journalysis.Core.Analysis;
 /// <remarks>
 /// Correlation is heuristic and based on parsed API message text patterns
 /// (GUID, application name, command replacement IDs, and assembly path/file name).
+/// External-event records are matched by add-in ID or add-in name.
+/// Third-party updater comments are matched by assembly name.
 /// </remarks>
 internal static class LoadedAssemblyAnalyzer
 {
     /// <summary>
-    /// Finds loaded assemblies from API messages and assembly-load comments.
+    /// Finds loaded assemblies from API messages and assembly-load comments and
+    /// attaches correlated events.
     /// </summary>
     /// <param name="journal">Parsed journal to analyze.</param>
     /// <returns>A read-only list of discovered assemblies in initial-event order.</returns>
@@ -24,34 +27,86 @@ internal static class LoadedAssemblyAnalyzer
     {
         ArgumentNullException.ThrowIfNull(journal);
 
+        // Order while Events[0] is still the discovery record; correlation and
+        // the sort below mutate these same instances in place.
         var assemblies = GetLoadedAssembliesFromApiMessages(journal)
             .Concat(GetLoadedAssembliesFromComments(journal))
             .OrderBy(assembly => assembly.Events[0].Index)
             .ToArray();
 
+        CorrelateEvents(journal, assemblies);
+
+        foreach (var assembly in assemblies)
+        {
+            assembly.Events.Sort((left, right) => left.Number.CompareTo(right.Number));
+        }
+
         return Array.AsReadOnly(assemblies);
     }
 
     /// <summary>
-    /// Discovers add-in assemblies from startup API messages and attaches related
-    /// registration, command, and exception messages.
+    /// Discovers add-in assemblies from startup API messages.
     /// </summary>
     /// <param name="journal">Parsed journal to analyze.</param>
-    /// <returns>Assemblies discovered from API messages, with correlated events.</returns>
+    /// <returns>Assemblies discovered from API messages.</returns>
     private static IReadOnlyList<LoadedAssembly> GetLoadedAssembliesFromApiMessages(Journal journal)
     {
-        var messages = journal.GetLines<JournalApiMessageLine>();
         var assemblies = new List<LoadedAssembly>();
-        var replacedCommands = new Dictionary<string, LoadedAssembly>(StringComparer.Ordinal);
 
-        foreach (var message in messages)
+        foreach (var message in journal.GetLines<JournalApiMessageLine>())
         {
-            var assembly = TryReadLoadedAssembly(message);
+            var assembly = TryReadLoadedAssemblyFromApiMessage(message);
             if (assembly is not null)
             {
                 assemblies.Add(assembly);
             }
         }
+
+        return assemblies.AsReadOnly();
+    }
+
+    /// <summary>
+    /// Discovers assemblies from comments that explicitly report an assembly load.
+    /// </summary>
+    /// <param name="journal">Parsed journal to analyze.</param>
+    /// <returns>Assemblies discovered from assembly-load comments.</returns>
+    private static IReadOnlyList<LoadedAssembly> GetLoadedAssembliesFromComments(Journal journal)
+    {
+        var assemblies = new List<LoadedAssembly>();
+
+        foreach (var comment in journal.GetLines<JournalCommentLine>())
+        {
+            var assembly = TryReadLoadedAssemblyFromComment(comment);
+            if (assembly is not null)
+            {
+                assemblies.Add(assembly);
+            }
+        }
+
+        return assemblies.AsReadOnly();
+    }
+
+    /// <summary>
+    /// Attaches all correlated journal records to the discovered assemblies.
+    /// </summary>
+    /// <param name="journal">Parsed journal to analyze.</param>
+    /// <param name="assemblies">Discovered assemblies to update.</param>
+    private static void CorrelateEvents(Journal journal, IReadOnlyList<LoadedAssembly> assemblies)
+    {
+        CorrelateApiMessages(journal, assemblies);
+        CorrelateExternalEvents(journal, assemblies);
+        CorrelateComments(journal, assemblies);
+    }
+
+    /// <summary>
+    /// Attaches related registration, command, and exception API messages.
+    /// </summary>
+    /// <param name="journal">Parsed journal to analyze.</param>
+    /// <param name="assemblies">Discovered assemblies to update.</param>
+    private static void CorrelateApiMessages(Journal journal, IReadOnlyList<LoadedAssembly> assemblies)
+    {
+        var messages = journal.GetLines<JournalApiMessageLine>();
+        var replacedCommands = new Dictionary<string, LoadedAssembly>(StringComparer.Ordinal);
 
         foreach (var message in messages)
         {
@@ -171,30 +226,122 @@ internal static class LoadedAssemblyAnalyzer
 
             owner?.Events.Add(message);
         }
-
-        return assemblies.AsReadOnly();
     }
 
     /// <summary>
-    /// Discovers assemblies from comments that explicitly report an assembly load.
+    /// Attaches external-event records to the assemblies that report them.
     /// </summary>
     /// <param name="journal">Parsed journal to analyze.</param>
-    /// <returns>Assemblies discovered from assembly-load comments.</returns>
-    private static IReadOnlyList<LoadedAssembly> GetLoadedAssembliesFromComments(Journal journal)
+    /// <param name="assemblies">Assemblies to update.</param>
+    private static void CorrelateExternalEvents(
+        Journal journal,
+        IReadOnlyList<LoadedAssembly> assemblies)
     {
-        var assemblies = new List<LoadedAssembly>();
-
-        foreach (var comment in journal.GetLines<JournalCommentLine>())
+        foreach (var externalEvent in journal.GetLines<JournalExternalEventLine>())
         {
-            var assembly = TryReadLoadedAssemblyFromComment(comment);
-            if (assembly is not null)
+            var owner = ResolveExternalEventOwner(externalEvent, assemblies);
+            if (owner is null)
             {
-                assemblies.Add(assembly);
+                continue;
+            }
+
+            if (owner.Guid is null &&
+                !string.IsNullOrWhiteSpace(externalEvent.AddInId))
+            {
+                owner.Guid = externalEvent.AddInId;
+            }
+
+            if (owner.Vendor is null &&
+                !string.IsNullOrWhiteSpace(externalEvent.VendorId))
+            {
+                owner.ThirdParty = !string.Equals(
+                    externalEvent.VendorId, "ADSK", StringComparison.OrdinalIgnoreCase);
+            }
+
+            owner.Events.Add(externalEvent);
+        }
+    }
+
+    /// <summary>
+    /// Resolves the assembly an external-event record belongs to, preferring
+    /// add-in ID over add-in name.
+    /// </summary>
+    private static LoadedAssembly? ResolveExternalEventOwner(
+        JournalExternalEventLine externalEvent,
+        IReadOnlyList<LoadedAssembly> assemblies)
+    {
+        if (!string.IsNullOrWhiteSpace(externalEvent.AddInId))
+        {
+            var byId = assemblies.FirstOrDefault(assembly =>
+                string.Equals(
+                    assembly.Guid, externalEvent.AddInId, StringComparison.OrdinalIgnoreCase));
+
+            if (byId is not null)
+            {
+                return byId;
             }
         }
 
-        return assemblies.AsReadOnly();
+        if (!string.IsNullOrWhiteSpace(externalEvent.AddInName))
+        {
+            return assemblies.FirstOrDefault(assembly =>
+                string.Equals(
+                    assembly.Name, externalEvent.AddInName, StringComparison.OrdinalIgnoreCase));
+        }
+
+        return null;
     }
+
+    /// <summary>
+    /// Attaches third-party updater comments to the assemblies that report them.
+    /// </summary>
+    /// <param name="journal">Parsed journal to analyze.</param>
+    /// <param name="assemblies">Discovered assemblies to update.</param>
+    private static void CorrelateComments(Journal journal, IReadOnlyList<LoadedAssembly> assemblies)
+    {
+        const string prefix = "Third Party Updater '";
+
+        foreach (var comment in journal.GetLines<JournalCommentLine>())
+        {
+            var text = comment.RawText;
+            var nameStart = text.IndexOf(prefix, StringComparison.Ordinal);
+            if (nameStart < 0)
+            {
+                continue;
+            }
+
+            nameStart += prefix.Length;
+            // Require a closing quote so a cut-off name is not treated as valid.
+            var nameEnd = text.IndexOf('\'', nameStart);
+            if (nameEnd < 0 || nameEnd == nameStart)
+            {
+                continue;
+            }
+
+            var updaterName = text[nameStart..nameEnd].Trim();
+            var owner = assemblies
+                .Where(assembly => IsUpdaterOwner(updaterName, assembly.Name))
+                .OrderByDescending(assembly => assembly.Name.Length)
+                .FirstOrDefault();
+
+            // An updater comment carries no path, class or vendor of its own,
+            // so an unmatched one is skipped instead of creating an assembly.
+            if (owner is null || owner.Events.Contains(comment))
+            {
+                continue;
+            }
+
+            owner.Events.Add(comment);
+        }
+    }
+
+    /// <summary>
+    /// Checks whether an updater name belongs to an assembly, either exactly or
+    /// with the assembly name as a prefix before a colon (e.g. "App: Updater").
+    /// </summary>
+    private static bool IsUpdaterOwner(string updaterName, string assemblyName) =>
+        string.Equals(updaterName, assemblyName, StringComparison.Ordinal) ||
+        updaterName.StartsWith(assemblyName + ": ", StringComparison.Ordinal);
 
     /// <summary>
     /// Extracts a single-quoted value following a marker.
@@ -226,6 +373,16 @@ internal static class LoadedAssemblyAnalyzer
     }
 
     /// <summary>
+    /// Flags an assembly as third party unless its vendor is Autodesk (ADSK).
+    /// </summary>
+    /// <param name="assembly">Assembly to update.</param>
+    private static void ApplyThirdPartyFlag(LoadedAssembly assembly)
+    {
+        assembly.ThirdParty = !string.Equals(
+            assembly.Vendor, "ADSK", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
     /// Attempts to create a <see cref="LoadedAssembly"/> from a startup API message.
     /// </summary>
     /// <param name="message">API message candidate.</param>
@@ -234,7 +391,7 @@ internal static class LoadedAssemblyAnalyzer
     /// Supports both "Starting External Application" and
     /// "Starting External DB Application" style payloads.
     /// </remarks>
-    private static LoadedAssembly? TryReadLoadedAssembly(JournalApiMessageLine message)
+    private static LoadedAssembly? TryReadLoadedAssemblyFromApiMessage(JournalApiMessageLine message)
     {
         var text = message.MessageText;
         if (text is null || !text.StartsWith("Starting", StringComparison.Ordinal))
@@ -307,7 +464,7 @@ internal static class LoadedAssemblyAnalyzer
             vendor = null;
         }
 
-        return new LoadedAssembly(
+        var assembly = new LoadedAssembly(
             name,
             className,
             path,
@@ -315,6 +472,9 @@ internal static class LoadedAssemblyAnalyzer
             vendor,
             vendorDetails,
             message);
+
+        ApplyThirdPartyFlag(assembly);
+        return assembly;
     }
 
     /// <summary>
@@ -390,7 +550,7 @@ internal static class LoadedAssemblyAnalyzer
             break;
         }
 
-        return new LoadedAssembly(
+        var assembly = new LoadedAssembly(
             name: name,
             className: null,
             path: path,
@@ -398,6 +558,9 @@ internal static class LoadedAssemblyAnalyzer
             vendor: null,
             vendorDetails: null,
             initialEvent: comment);
+
+        ApplyThirdPartyFlag(assembly);
+        return assembly;
     }
 
     /// <summary>
