@@ -406,10 +406,10 @@ public sealed class Journal
     public bool HasApiErrors => ApiErrorCount > 0;
 
     /// <summary>
-    /// Gets whether any add-in assemblies were inferred from the journal.
+    /// Gets whether any loaded third-party add-in assemblies were inferred from the journal.
     /// Analysis is performed on first access and then cached.
     /// </summary>
-    public bool HasLoadedAssemblies => LoadedAssemblyCount > 0;
+    public bool HasLoadedThirdPartyAssemblies => ThirdPartyLoadedAssemblyCount > 0;
 
     /// <summary>
     /// Gets whether any models were detected as loaded in the journal.
@@ -504,10 +504,17 @@ public sealed class Journal
         _assemblyExceptionAnalysis ??= AddinAssemblyExceptionAnalyzer.Analyze(this);
 
     /// <summary>
-    /// Gets the number of loaded assemblies inferred from the journal.
+    /// Gets the number of assemblies inferred from the journal that were not loaded
+    /// (disabled add-ins or manifests with a load-failure message).
     /// Analysis is performed on first access and then cached.
     /// </summary>
-    public int LoadedAssemblyCount => AddinAssemblies.Count;
+    public int DisabledAssemblyCount => AddinAssemblies.Count(assembly => !assembly.WasLoaded);
+
+    /// <summary>
+    /// Gets the number of inferred assemblies marked as loaded.
+    /// Analysis is performed on first access and then cached.
+    /// </summary>
+    public int LoadedAssemblyCount => AddinAssemblies.Count(assembly => assembly.WasLoaded);
 
     /// <summary>
     /// Gets add-in assemblies inferred from the journal, with correlated
@@ -944,7 +951,7 @@ public sealed class Journal
     /// Analysis is performed on first access and then cached.
     /// </summary>
     public int ThirdPartyLoadedAssemblyCount =>
-        AddinAssemblies.Count(assembly => assembly.ThirdParty);
+        AddinAssemblies.Count(assembly => assembly.ThirdParty && assembly.WasLoaded);
 
     public override string ToString() => nameof(Journal);
 
