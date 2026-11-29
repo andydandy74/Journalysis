@@ -297,6 +297,56 @@ public sealed class JournalAddinEventLine : JournalLine
 }
 
 /// <summary>
+/// Parsed add-in metadata comment recorded by Revit 2025 and later.
+/// </summary>
+/// <remarks>
+/// The three observed forms ([Jrn.DisabledUserAddIn], [Jrn.AddInManifest], and
+/// [Jrn.AddInDynamicUpdate]) share only the add-in ID; all other recorded values
+/// are kept in <see cref="Attributes"/>. <see cref="Type"/> identifies the source
+/// marker, and <see cref="LoadTimeSeconds"/> is populated only for manifest records.
+/// </remarks>
+public sealed class JournalAddinDataLine : JournalLine
+{
+    public JournalAddinDataLine(
+        int number,
+        string rawText,
+        int block,
+        JournalAddinDataType type)
+        : base(number, rawText, block)
+    {
+        Type = type;
+    }
+
+    /// <summary>
+    /// Gets the add-in ID shared by all add-in data records.
+    /// </summary>
+    public string? AddInId { get; set; }
+
+    /// <summary>
+    /// Gets all <c>Rvt.Attr.*</c> values recorded on the line, keyed by attribute name.
+    /// </summary>
+    /// <remarks>
+    /// The add-in ID is also available on <see cref="AddInId"/>. For manifest records,
+    /// the trailing load time is exposed separately on <see cref="LoadTimeSeconds"/> and
+    /// removed from the <c>AddInLoadFailureMessage</c> value.
+    /// </remarks>
+    public Dictionary<string, string> Attributes { get; } = new(StringComparer.Ordinal);
+
+    public override JournalLineKind Kind => JournalLineKind.AddinData;
+
+    /// <summary>
+    /// Gets or sets the add-in load time in seconds, parsed from the trailing payload
+    /// of a <c>[Jrn.AddInManifest]</c> record.
+    /// </summary>
+    public double? LoadTimeSeconds { get; set; }
+
+    /// <summary>
+    /// Gets the type of add-in data record, derived from its journal marker.
+    /// </summary>
+    public JournalAddinDataType Type { get; }
+}
+
+/// <summary>
 /// Parsed API success/error message comment (<c>API_SUCCESS</c> / <c>API_ERROR</c>).
 /// </summary>
 public sealed class JournalApiMessageLine : JournalLine

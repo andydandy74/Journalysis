@@ -41,6 +41,10 @@ internal static class JournalLineParser
                 ParseAddinEvent(addinEvent);
                 break;
 
+            case JournalAddinDataLine addinData:
+                ParseAddinData(addinData);
+                break;
+
             case JournalApiMessageLine apiMessage:
                 ParseApiMessage(apiMessage);
                 break;
@@ -152,6 +156,79 @@ internal static class JournalLineParser
                     $"Cannot parse add-in event at physical line {line.Number}: " +
                     "the closing quote of the second field is missing. " +
                     "The available message text was preserved."));
+        }
+    }
+
+    /// <summary>
+    /// Extracts add-in attributes, the shared add-in ID, and (for manifest records)
+    /// the trailing load time.
+    /// </summary>
+    /// <param name="line">Add-in data record.</param>
+    /// <exception cref="FormatException">
+    /// The add-in ID is missing or empty, or the manifest load-time payload is malformed.
+    /// </exception>
+    private static void ParseAddinData(JournalAddinDataLine line)
+    {
+        const string attributeMarker = "Rvt.Attr.";
+
+        var attrSegments = line.RawText.Split(attributeMarker, StringSplitOptions.None);
+        for (var i = 1; i < attrSegments.Length; i++)
+        {
+            var split = attrSegments[i].Split(':', 2, StringSplitOptions.None);
+
+            if (split.Length < 2)
+            {
+                continue;
+            }
+
+            var key = split[0].Trim();
+            var value = split[1].Trim();
+
+            if (key.Length == 0 || value.Length == 0)
+            {
+                continue;
+            }
+
+            line.Attributes[key] = value;
+        }
+
+        if (line.Attributes.TryGetValue("AddInId", out var addInId) &&
+            addInId.Length > 0)
+        {
+            line.AddInId = addInId;
+        }
+
+        if (line.Type == JournalAddinDataType.ManifestData &&
+            line.Attributes.TryGetValue("AddInLoadFailureMessage", out var failureMessage) &&
+            failureMessage.Contains(','))
+        {
+            var parts = failureMessage.Split(',', StringSplitOptions.None);
+
+            if (parts.Length < 2 ||
+                !double.TryParse(
+                    parts[1].Trim(),
+                    NumberStyles.Float,
+                    CultureInfo.InvariantCulture,
+                    out var loadTime))
+            {
+                throw new FormatException(
+                    BuildParseErrorMessage(
+                        line,
+                        $"Cannot parse add-in data at physical line {line.Number}: " +
+                        "the manifest load time is missing or invalid."));
+            }
+
+            line.Attributes["AddInLoadFailureMessage"] = parts[0].Trim();
+            line.LoadTimeSeconds = loadTime;
+        }
+
+        if (line.AddInId is null)
+        {
+            throw new FormatException(
+                BuildParseErrorMessage(
+                    line,
+                    $"Cannot parse add-in data at physical line {line.Number}: " +
+                    "the add-in ID is missing or empty."));
         }
     }
 

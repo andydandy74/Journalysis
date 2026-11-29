@@ -217,6 +217,36 @@ internal static class JournalRecordBuilder
             .ToArray();
 
     /// <summary>
+    /// Maps add-in data comment markers to their record subtypes.
+    /// </summary>
+    private static readonly (string Marker, JournalAddinDataType Type)[] AddinDataMarkers =
+    [
+        ("[Jrn.DisabledUserAddIn]", JournalAddinDataType.DisabledAddin),
+        ("[Jrn.AddInManifest]", JournalAddinDataType.ManifestData),
+        ("[Jrn.AddInDynamicUpdate]", JournalAddinDataType.ThirdPartyUpdater)
+    ];
+
+    /// <summary>
+    /// Attempts to classify an add-in data comment marker.
+    /// </summary>
+    /// <param name="line">Normalized input line.</param>
+    /// <param name="type">Classified add-in data type when found.</param>
+    private static bool TryGetAddinDataType(string line, out JournalAddinDataType type)
+    {
+        foreach (var (marker, candidate) in AddinDataMarkers)
+        {
+            if (line.StartsWith("' " + marker, StringComparison.Ordinal))
+            {
+                type = candidate;
+                return true;
+            }
+        }
+
+        type = JournalAddinDataType.Unknown;
+        return false;
+    }
+
+    /// <summary>
     /// Applies first-pass line normalization.
     /// </summary>
     /// <param name="line">Input physical line.</param>
@@ -344,6 +374,16 @@ internal static class JournalRecordBuilder
         if (line.StartsWith("' [Jrn.ExternalEventExecution]", StringComparison.Ordinal))
         {
             records.Add(new JournalExternalEventLine(state.PhysicalLineNumber, line, state.CurrentBlock));
+            return true;
+        }
+
+        if (TryGetAddinDataType(line, out var addinDataType))
+        {
+            records.Add(new JournalAddinDataLine(
+                state.PhysicalLineNumber,
+                line,
+                state.CurrentBlock,
+                addinDataType));
             return true;
         }
 

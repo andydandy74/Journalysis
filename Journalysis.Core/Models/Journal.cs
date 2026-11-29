@@ -406,7 +406,7 @@ public sealed class Journal
     public bool HasApiErrors => ApiErrorCount > 0;
 
     /// <summary>
-    /// Gets whether any assemblies were inferred from the journal.
+    /// Gets whether any add-in assemblies were inferred from the journal.
     /// Analysis is performed on first access and then cached.
     /// </summary>
     public bool HasLoadedAssemblies => LoadedAssemblyCount > 0;
@@ -498,23 +498,23 @@ public sealed class Journal
     public IReadOnlyList<JournalLine> Lines { get; }
 
     /// <summary>
-    /// Gets the cached paired analysis of loaded assemblies and recorded exceptions.
+    /// Gets the cached paired analysis of add-in assemblies and recorded exceptions.
     /// </summary>
     private LinkedAnalysisResult GetAssemblyExceptionAnalysis() =>
-        _assemblyExceptionAnalysis ??= LoadedAssemblyExceptionAnalyzer.Analyze(this);
+        _assemblyExceptionAnalysis ??= AddinAssemblyExceptionAnalyzer.Analyze(this);
 
     /// <summary>
     /// Gets the number of loaded assemblies inferred from the journal.
     /// Analysis is performed on first access and then cached.
     /// </summary>
-    public int LoadedAssemblyCount => LoadedAssemblies.Count;
+    public int LoadedAssemblyCount => AddinAssemblies.Count;
 
     /// <summary>
-    /// Gets loaded add-in assemblies inferred from API messages, with correlated
+    /// Gets add-in assemblies inferred from the journal, with correlated
     /// recorded exceptions attached.
     /// Analysis is performed on first access and then cached.
     /// </summary>
-    public IReadOnlyList<LoadedAssembly> LoadedAssemblies =>
+    public IReadOnlyList<AddinAssembly> AddinAssemblies =>
         GetAssemblyExceptionAnalysis().Assemblies;
 
     /// <summary>
@@ -811,7 +811,7 @@ public sealed class Journal
 
     /// <summary>
     /// Gets recorded exceptions inferred from timestamp/API/comment lines, with
-    /// correlated loaded assemblies attached.
+    /// correlated add-in assemblies attached.
     /// Analysis is performed on first access and then cached.
     /// </summary>
     public IReadOnlyList<RecordedException> RecordedExceptions =>
@@ -944,7 +944,7 @@ public sealed class Journal
     /// Analysis is performed on first access and then cached.
     /// </summary>
     public int ThirdPartyLoadedAssemblyCount =>
-        LoadedAssemblies.Count(assembly => assembly.ThirdParty);
+        AddinAssemblies.Count(assembly => assembly.ThirdParty);
 
     public override string ToString() => nameof(Journal);
 

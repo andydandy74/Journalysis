@@ -6,18 +6,18 @@ using Journalysis.Core.Models;
 namespace Journalysis.Core.Analysis;
 
 /// <summary>
-/// Builds and links loaded assemblies and recorded exceptions.
+/// Builds and links add-in assemblies and recorded exceptions.
 /// </summary>
 /// <remarks>
 /// Linking prefers the application GUID and falls back to the application name
 /// only when a GUID is missing. Both collections are built first so neither
 /// cached journal property has to trigger the other during linking.
 /// </remarks>
-internal static class LoadedAssemblyExceptionAnalyzer
+internal static class AddinAssemblyExceptionAnalyzer
 {
     /// <summary>
     /// Builds both collections and correlates each recorded exception with a
-    /// loaded assembly.
+    /// add-in assembly.
     /// </summary>
     /// <param name="journal">Parsed journal to analyze.</param>
     /// <returns>The linked assemblies and exceptions.</returns>
@@ -26,7 +26,7 @@ internal static class LoadedAssemblyExceptionAnalyzer
     {
         ArgumentNullException.ThrowIfNull(journal);
 
-        var assemblies = LoadedAssemblyAnalyzer.GetLoadedAssemblies(journal);
+        var assemblies = AddinAssemblyAnalyzer.GetAddinAssemblies(journal);
         var exceptions = RecordedExceptionAnalyzer.GetRecordedExceptions(journal);
 
         foreach (var exception in exceptions)
@@ -37,7 +37,7 @@ internal static class LoadedAssemblyExceptionAnalyzer
                 continue;
             }
 
-            exception.LoadedAssembly = owner;
+            exception.AddinAssembly = owner;
             owner.RelatedExceptions.Add(exception);
         }
 
@@ -47,9 +47,9 @@ internal static class LoadedAssemblyExceptionAnalyzer
     /// <summary>
     /// Finds the assembly that reported an exception, preferring GUID over name.
     /// </summary>
-    private static LoadedAssembly? FindOwner(
+    private static AddinAssembly? FindOwner(
         RecordedException exception,
-        IReadOnlyList<LoadedAssembly> assemblies)
+        IReadOnlyList<AddinAssembly> assemblies)
     {
         var guid = exception.AppGuid;
         if (!string.IsNullOrWhiteSpace(guid))
@@ -84,8 +84,8 @@ internal static class LoadedAssemblyExceptionAnalyzer
 /// <summary>
 /// The paired result of a single analysis of assemblies and exceptions.
 /// </summary>
-/// <param name="Assemblies">Loaded assemblies with correlated exceptions.</param>
+/// <param name="Assemblies">Add-in assemblies with correlated exceptions.</param>
 /// <param name="Exceptions">Recorded exceptions with correlated assemblies.</param>
 internal sealed record LinkedAnalysisResult(
-    IReadOnlyList<LoadedAssembly> Assemblies,
+    IReadOnlyList<AddinAssembly> Assemblies,
     IReadOnlyList<RecordedException> Exceptions);

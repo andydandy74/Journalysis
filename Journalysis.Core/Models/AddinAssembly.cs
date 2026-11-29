@@ -11,10 +11,10 @@ namespace Journalysis.Core.Models;
 /// Related journal records may be attached by analysis correlation rules.
 /// No assembly loading or file-system validation is performed.
 /// </remarks>
-public sealed class LoadedAssembly
+public sealed class AddinAssembly
 {
     /// <summary>
-    /// Initializes a loaded-assembly model from journal-reported data.
+    /// Initializes an add-in assembly model from journal-reported data.
     /// </summary>
     /// <param name="name">Application or assembly name reported by the source record.</param>
     /// <param name="className">Application class name, when available.</param>
@@ -26,7 +26,7 @@ public sealed class LoadedAssembly
     /// <param name="vendor">Vendor name text, when present.</param>
     /// <param name="vendorDetails">Vendor details text (typically parenthesized), when present.</param>
     /// <param name="initialEvent">The journal record that established this assembly record.</param>
-    public LoadedAssembly(
+    public AddinAssembly(
         string name,
         string? className,
         string path,

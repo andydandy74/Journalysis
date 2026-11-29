@@ -1,6 +1,41 @@
 ﻿namespace Journalysis.Core.Models;
 
 /// <summary>
+/// Identifies the kind of add-in metadata recorded by an add-in data comment.
+/// </summary>
+/// <remarks>
+/// These records are emitted by Revit 2025 and later as <c>[Jrn.DisabledUserAddIn]</c>,
+/// <c>[Jrn.AddInManifest]</c>, and <c>[Jrn.AddInDynamicUpdate]</c> comments.
+/// Use <see cref="Unknown"/> only for a marker that has not been recognized.
+/// </remarks>
+public enum JournalAddinDataType
+{
+    /// <summary>
+    /// Unrecognized add-in data marker.
+    /// </summary>
+    Unknown = 0,
+
+    /// <summary>
+    /// An add-in that was not loaded because it was disabled in the Add-ins Manager
+    /// (<c>[Jrn.DisabledUserAddIn]</c>).
+    /// </summary>
+    DisabledAddin,
+
+    /// <summary>
+    /// Add-in manifest data recorded while the add-in was loaded
+    /// (<c>[Jrn.AddInManifest]</c>), including name, type, class, version, vendor,
+    /// code-signing status, load-failure message, and load time.
+    /// </summary>
+    ManifestData,
+
+    /// <summary>
+    /// A third-party updater registration for an add-in
+    /// (<c>[Jrn.AddInDynamicUpdate]</c>), including updater ID, name, and execution count.
+    /// </summary>
+    ThirdPartyUpdater
+}
+
+/// <summary>
 /// Identifies an API message category recognized by the journal parser.
 /// </summary>
 /// <remarks>
@@ -261,6 +296,14 @@ public enum JournalLineKind
     /// Use it to identify when and how often an add-in performed a given action.
     /// </summary>
     AddinEvent,
+
+    /// <summary>
+    /// Add-in metadata comment ([Jrn.DisabledUserAddIn], [Jrn.AddInManifest], or
+    /// [Jrn.AddInDynamicUpdate]) recording a disabled add-in, its manifest details,
+    /// or a third-party updater registration.
+    /// Subtypes are documented by <see cref="JournalAddinDataType"/>.
+    /// </summary>
+    AddinData,
 
     /// <summary>
     /// API success/error message comment (API_SUCCESS / API_ERROR),
