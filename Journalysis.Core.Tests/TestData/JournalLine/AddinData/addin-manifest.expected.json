@@ -1,5 +1,5 @@
 {
-  "Type": "ManifestData",
+  "Type": "LoadedAddin",
   "AddInId": "19b8b66a-e435-44da-8b98-4a6ec6e517e1",
   "LoadTimeSeconds": 0.093,
   "Attributes": {

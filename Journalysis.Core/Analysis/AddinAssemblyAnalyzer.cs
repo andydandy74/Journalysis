@@ -6,10 +6,12 @@ using Journalysis.Core.Models;
 namespace Journalysis.Core.Analysis;
 
 /// <summary>
-/// Extracts add-in assemblies and correlates related API messages.
+/// Extracts add-in assemblies from add-in data, API messages and comments, and
+/// correlates related journal records.
 /// </summary>
 /// <remarks>
-/// Correlation is heuristic and based on parsed API message text patterns
+/// Add-in data records supply manifest metadata directly. Correlation is heuristic
+/// and based on parsed API message text patterns
 /// (GUID, application name, command replacement IDs, and assembly path/file name).
 /// External-event records are matched by add-in ID or add-in name.
 /// Third-party updater comments are matched by assembly name.
@@ -17,8 +19,8 @@ namespace Journalysis.Core.Analysis;
 internal static class AddinAssemblyAnalyzer
 {
     /// <summary>
-    /// Finds add-in assemblies from API messages and assembly-load comments and
-    /// attaches correlated events.
+    /// Finds add-in assemblies from add-in data records, API messages, and
+    /// assembly-load comments, and attaches correlated events.
     /// </summary>
     /// <param name="journal">Parsed journal to analyze.</param>
     /// <returns>A read-only list of discovered assemblies in initial-event order.</returns>
@@ -27,63 +29,184 @@ internal static class AddinAssemblyAnalyzer
     {
         ArgumentNullException.ThrowIfNull(journal);
 
+        var assemblies = new List<AddinAssembly>();
+        assemblies.AddRange(GetAddinAssembliesFromAddinData(journal));
+        GetAddinAssembliesFromApiMessages(journal, assemblies);
+        GetAddinAssembliesFromComments(journal, assemblies);
+
         // Order while Events[0] is still the discovery record; correlation and
         // the sort below mutate these same instances in place.
-        var assemblies = GetAddinAssembliesFromApiMessages(journal)
-            .Concat(GetAddinAssembliesFromComments(journal))
+        var ordered = assemblies
             .OrderBy(assembly => assembly.Events[0].Index)
             .ToArray();
 
-        CorrelateEvents(journal, assemblies);
+        CorrelateEvents(journal, ordered);
+        CorrelateAddinData(journal, ordered);
 
-        foreach (var assembly in assemblies)
+        foreach (var assembly in ordered)
         {
             assembly.Events.Sort((left, right) => left.Number.CompareTo(right.Number));
         }
 
-        return Array.AsReadOnly(assemblies);
+        return Array.AsReadOnly(ordered);
     }
 
     /// <summary>
-    /// Discovers add-in assemblies from startup API messages.
+    /// Discovers add-in assemblies from disabled-add-in and loaded-add-in data records.
     /// </summary>
     /// <param name="journal">Parsed journal to analyze.</param>
-    /// <returns>Assemblies discovered from API messages.</returns>
-    private static IReadOnlyList<AddinAssembly> GetAddinAssembliesFromApiMessages(Journal journal)
+    /// <returns>Assemblies discovered from add-in data records.</returns>
+    private static IReadOnlyList<AddinAssembly> GetAddinAssembliesFromAddinData(Journal journal)
     {
         var assemblies = new List<AddinAssembly>();
 
+        foreach (var record in journal.GetLines<JournalAddinDataLine>())
+        {
+            if (record.Type is not (JournalAddinDataType.DisabledAddin or JournalAddinDataType.LoadedAddin))
+            {
+                continue;
+            }
+
+            var assembly = TryReadAddinAssemblyFromAddinData(record);
+            if (assembly is not null)
+            {
+                assemblies.Add(assembly);
+            }
+        }
+
+        return assemblies.AsReadOnly();
+    }
+
+    /// <summary>
+    /// Discovers add-in assemblies from startup API messages, attaching messages
+    /// that describe an already-discovered assembly to that assembly instead.
+    /// </summary>
+    /// <param name="journal">Parsed journal to analyze.</param>
+    /// <param name="assemblies">Assemblies discovered so far, updated in place.</param>
+    private static void GetAddinAssembliesFromApiMessages(
+        Journal journal,
+        List<AddinAssembly> assemblies)
+    {
         foreach (var message in journal.GetLines<JournalApiMessageLine>())
         {
             var assembly = TryReadAddinAssemblyFromApiMessage(message);
             if (assembly is not null)
             {
-                assemblies.Add(assembly);
+                var owner = FindExistingAssembly(assembly, assemblies);
+                if (owner is null)
+                {
+                    assemblies.Add(assembly);
+                }
+                else
+                {
+                    AttachDiscoveryEvent(owner, message, assembly);
+                }
             }
         }
-
-        return assemblies.AsReadOnly();
     }
 
     /// <summary>
-    /// Discovers assemblies from comments that explicitly report an assembly load.
+    /// Discovers assemblies from comments that explicitly report an assembly load,
+    /// attaching comments that describe an already-discovered assembly to that assembly.
     /// </summary>
     /// <param name="journal">Parsed journal to analyze.</param>
-    /// <returns>Assemblies discovered from assembly-load comments.</returns>
-    private static IReadOnlyList<AddinAssembly> GetAddinAssembliesFromComments(Journal journal)
+    /// <param name="assemblies">Assemblies discovered so far, updated in place.</param>
+    private static void GetAddinAssembliesFromComments(
+        Journal journal,
+        List<AddinAssembly> assemblies)
     {
-        var assemblies = new List<AddinAssembly>();
-
         foreach (var comment in journal.GetLines<JournalCommentLine>())
         {
             var assembly = TryReadAddinAssemblyFromComment(comment);
             if (assembly is not null)
             {
-                assemblies.Add(assembly);
+                var owner = FindExistingAssembly(assembly, assemblies);
+                if (owner is null)
+                {
+                    assemblies.Add(assembly);
+                }
+                else
+                {
+                    AttachDiscoveryEvent(owner, comment, assembly);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Finds the assembly that a parsed discovery record describes, preferring
+    /// class name and file name over display name and path.
+    /// </summary>
+    /// <param name="candidate">Assembly parsed from the discovery record.</param>
+    /// <param name="assemblies">Assemblies discovered so far.</param>
+    /// <returns>The matching assembly, or <see langword="null"/> when none matches.</returns>
+    /// <remarks>
+    /// Comparisons are exact and case-insensitive. Substring matching is avoided so
+    /// satellite assemblies such as Foo.resources.dll are not merged with Foo.dll.
+    /// </remarks>
+    private static AddinAssembly? FindExistingAssembly(
+        AddinAssembly candidate,
+        IReadOnlyList<AddinAssembly> assemblies)
+    {
+        if (!string.IsNullOrWhiteSpace(candidate.ClassName))
+        {
+            var byClass = assemblies.FirstOrDefault(assembly =>
+                string.Equals(
+                    assembly.ClassName, candidate.ClassName, StringComparison.OrdinalIgnoreCase));
+
+            if (byClass is not null)
+            {
+                return byClass;
             }
         }
 
-        return assemblies.AsReadOnly();
+        if (!string.IsNullOrWhiteSpace(candidate.Filename))
+        {
+            var byFilename = assemblies.FirstOrDefault(assembly =>
+                string.Equals(
+                    assembly.Filename, candidate.Filename, StringComparison.OrdinalIgnoreCase));
+
+            if (byFilename is not null)
+            {
+                return byFilename;
+            }
+        }
+
+        var byName = assemblies.FirstOrDefault(assembly =>
+            string.Equals(assembly.Name, candidate.Name, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(assembly.ClassName, candidate.Name, StringComparison.OrdinalIgnoreCase));
+
+        if (byName is not null)
+        {
+            return byName;
+        }
+
+        return !string.IsNullOrWhiteSpace(candidate.Path)
+            ? assemblies.FirstOrDefault(assembly =>
+                string.Equals(assembly.Path, candidate.Path, StringComparison.OrdinalIgnoreCase))
+            : null;
+    }
+
+    /// <summary>
+    /// Attaches a discovery record to an existing assembly and fills its path
+    /// when the discovery record did not supply one.
+    /// </summary>
+    private static void AttachDiscoveryEvent(
+        AddinAssembly owner,
+        JournalLine record,
+        AddinAssembly candidate)
+    {
+        if (!owner.Events.Contains(record))
+        {
+            owner.Events.Add(record);
+        }
+
+        if (string.IsNullOrEmpty(owner.Path) &&
+            !string.IsNullOrWhiteSpace(candidate.Path))
+        {
+            owner.Path = candidate.Path;
+            owner.Filename = candidate.Filename;
+        }
     }
 
     /// <summary>
@@ -96,6 +219,32 @@ internal static class AddinAssemblyAnalyzer
         CorrelateApiMessages(journal, assemblies);
         CorrelateExternalEvents(journal, assemblies);
         CorrelateComments(journal, assemblies);
+    }
+
+    /// <summary>
+    /// Attaches add-in data records that were not consumed as discovery records
+    /// (updater and unrecognized records) to the assembly with the matching add-in ID.
+    /// </summary>
+    /// <param name="journal">Parsed journal to analyze.</param>
+    /// <param name="assemblies">Discovered assemblies to update.</param>
+    private static void CorrelateAddinData(Journal journal, IReadOnlyList<AddinAssembly> assemblies)
+    {
+        foreach (var record in journal.GetLines<JournalAddinDataLine>())
+        {
+            if (record.Type is JournalAddinDataType.DisabledAddin or JournalAddinDataType.LoadedAddin ||
+                string.IsNullOrWhiteSpace(record.AddInId))
+            {
+                continue;
+            }
+
+            var owner = assemblies.FirstOrDefault(assembly =>
+                string.Equals(assembly.Guid, record.AddInId, StringComparison.OrdinalIgnoreCase));
+
+            if (owner is not null && !owner.Events.Contains(record))
+            {
+                owner.Events.Add(record);
+            }
+        }
     }
 
     /// <summary>
@@ -144,7 +293,7 @@ internal static class AddinAssemblyAnalyzer
                 var guid = application[(guidStart + 2)..guidEnd];
 
                 owner = assemblies.FirstOrDefault(assembly =>
-                    string.Equals(assembly.Guid, guid, StringComparison.Ordinal));
+                    string.Equals(assembly.Guid, guid, StringComparison.OrdinalIgnoreCase));
 
                 owner ??= assemblies.FirstOrDefault(assembly =>
                     assembly.Guid is null &&
@@ -220,7 +369,7 @@ internal static class AddinAssemblyAnalyzer
                 {
                     var guid = precedingText[(guidStart + 2)..];
                     owner = assemblies.FirstOrDefault(assembly =>
-                        string.Equals(assembly.Guid, guid, StringComparison.Ordinal));
+                        string.Equals(assembly.Guid, guid, StringComparison.OrdinalIgnoreCase));
                 }
             }
 
@@ -383,6 +532,54 @@ internal static class AddinAssemblyAnalyzer
     }
 
     /// <summary>
+    /// Attempts to create an <see cref="AddinAssembly"/> from an add-in data record.
+    /// </summary>
+    /// <param name="record">Add-in data record to inspect.</param>
+    /// <returns>A populated assembly model when parsing succeeds; otherwise <see langword="null"/>.</returns>
+    private static AddinAssembly? TryReadAddinAssemblyFromAddinData(JournalAddinDataLine record)
+    {
+        var name = GetAttribute(record, "AddInName");
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return null;
+        }
+
+        var vendor = GetAttribute(record, "CommandVendorId");
+        if (record.Type == JournalAddinDataType.DisabledAddin)
+        {
+            vendor = vendor?.Replace(" 1", string.Empty, StringComparison.Ordinal);
+        }
+
+        var loadFailureMessage = GetAttribute(record, "AddInLoadFailureMessage");
+        var (codeSigned, alwaysLoaded) = ParseCodeSigningStatus(
+            GetAttribute(record, "AddInCodeSigningStatus"));
+
+        // A disabled add-in never loads; a manifest only loads when no failure was reported.
+        var wasLoaded = record.Type == JournalAddinDataType.LoadedAddin &&
+            string.Equals(loadFailureMessage, "NoError", StringComparison.OrdinalIgnoreCase);
+
+        var assembly = new AddinAssembly(
+            name: name,
+            className: GetAttribute(record, "CommandClassName"),
+            path: string.Empty,
+            version: GetAttribute(record, "AddInVersion"),
+            vendor: vendor,
+            vendorDetails: GetAttribute(record, "CommandVendorDescription"),
+            initialEvent: record,
+            wasLoaded: wasLoaded,
+            manifestFile: GetAttribute(record, "AddInManifest"),
+            addinType: ParseAddinType(GetAttribute(record, "AddInType")),
+            codeSigned: codeSigned,
+            alwaysLoaded: alwaysLoaded,
+            loadFailureMessage: loadFailureMessage,
+            loadTimeSeconds: record.LoadTimeSeconds);
+
+        assembly.Guid = record.AddInId;
+        ApplyThirdPartyFlag(assembly);
+        return assembly;
+    }
+
+    /// <summary>
     /// Attempts to create a <see cref="AddinAssembly"/> from a startup API message.
     /// </summary>
     /// <param name="message">API message candidate.</param>
@@ -471,7 +668,8 @@ internal static class AddinAssemblyAnalyzer
             version,
             vendor,
             vendorDetails,
-            message);
+            message,
+            wasLoaded: true);
 
         ApplyThirdPartyFlag(assembly);
         return assembly;
@@ -557,10 +755,50 @@ internal static class AddinAssemblyAnalyzer
             version: version,
             vendor: null,
             vendorDetails: null,
-            initialEvent: comment);
+            initialEvent: comment,
+            wasLoaded: true);
 
         ApplyThirdPartyFlag(assembly);
         return assembly;
+    }
+
+    /// <summary>
+    /// Reads a non-empty add-in data attribute.
+    /// </summary>
+    private static string? GetAttribute(JournalAddinDataLine record, string key) =>
+        record.Attributes.TryGetValue(key, out var value) && value.Length > 0 ? value : null;
+
+    /// <summary>
+    /// Maps raw add-in type text to <see cref="AddinType"/>.
+    /// </summary>
+    private static AddinType? ParseAddinType(string? text) => text?.Trim() switch
+    {
+        var value when string.Equals(value, nameof(AddinType.ExternalApplication), StringComparison.OrdinalIgnoreCase) => AddinType.ExternalApplication,
+        var value when string.Equals(value, nameof(AddinType.ExternalCommand), StringComparison.OrdinalIgnoreCase) => AddinType.ExternalCommand,
+        _ => null
+    };
+
+    /// <summary>
+    /// Reads code-signing status text such as "Unsigned 1" into its two flags.
+    /// </summary>
+    private static (bool CodeSigned, bool AlwaysLoaded) ParseCodeSigningStatus(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return (false, false);
+        }
+
+        var codeSigned = text.StartsWith("Signed", StringComparison.OrdinalIgnoreCase);
+        var alwaysLoaded = false;
+        var numberStart = text.LastIndexOf(' ') + 1;
+
+        if (numberStart < text.Length &&
+            int.TryParse(text[numberStart..], out var number))
+        {
+            alwaysLoaded = number == 1;
+        }
+
+        return (codeSigned, alwaysLoaded);
     }
 
     /// <summary>

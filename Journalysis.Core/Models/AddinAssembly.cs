@@ -4,10 +4,11 @@ using System.Collections.Generic;
 namespace Journalysis.Core.Models;
 
 /// <summary>
-/// Represents an assembly inferred from API messages or assembly-load comments.
+/// Represents an assembly inferred from add-in data, API messages, or assembly-load comments.
 /// </summary>
 /// <remarks>
-/// Instances are built from startup API messages or explicit assembly-load comments.
+/// Instances are built from add-in data records, startup API messages, or
+/// explicit assembly-load comments.
 /// Related journal records may be attached by analysis correlation rules.
 /// No assembly loading or file-system validation is performed.
 /// </remarks>
@@ -26,6 +27,13 @@ public sealed class AddinAssembly
     /// <param name="vendor">Vendor name text, when present.</param>
     /// <param name="vendorDetails">Vendor details text (typically parenthesized), when present.</param>
     /// <param name="initialEvent">The journal record that established this assembly record.</param>
+    /// <param name="wasLoaded">Whether the add-in was loaded; false for disabled add-ins and failed manifests.</param>
+    /// <param name="manifestFile">Manifest file name from add-in data, when available.</param>
+    /// <param name="addinType">Add-in registration type from add-in data, when available.</param>
+    /// <param name="codeSigned">Whether the add-in assembly is code-signed.</param>
+    /// <param name="alwaysLoaded">Whether the add-in is configured to always load.</param>
+    /// <param name="loadFailureMessage">Add-in load-failure message, when available.</param>
+    /// <param name="loadTimeSeconds">Manifest-reported load time in seconds, when available.</param>
     public AddinAssembly(
         string name,
         string? className,
@@ -33,7 +41,14 @@ public sealed class AddinAssembly
         string? version,
         string? vendor,
         string? vendorDetails,
-        JournalLine initialEvent)
+        JournalLine initialEvent,
+        bool wasLoaded = false,
+        string? manifestFile = null,
+        AddinType? addinType = null,
+        bool codeSigned = false,
+        bool alwaysLoaded = false,
+        string? loadFailureMessage = null,
+        double? loadTimeSeconds = null)
     {
         Name = name;
         ClassName = className;
@@ -47,12 +62,35 @@ public sealed class AddinAssembly
         Vendor = vendor;
         VendorDetails = vendorDetails;
         Events = [initialEvent];
+        WasLoaded = wasLoaded;
+        ManifestFile = manifestFile;
+        AddinType = addinType;
+        CodeSigned = codeSigned;
+        AlwaysLoaded = alwaysLoaded;
+        LoadFailureMessage = loadFailureMessage;
+        LoadTimeSeconds = loadTimeSeconds;
     }
 
     /// <summary>
     /// Gets the application class name, when supplied by the source record.
     /// </summary>
     public string? ClassName { get; }
+
+    /// <summary>
+    /// Gets the add-in registration type reported by add-in data, when available.
+    /// </summary>
+    public AddinType? AddinType { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the add-in is configured to always load,
+    /// derived from the numeric suffix of the code-signing status.
+    /// </summary>
+    public bool AlwaysLoaded { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the add-in assembly is code-signed.
+    /// </summary>
+    public bool CodeSigned { get; }
 
     /// <summary>
     /// Gets the journal records associated with this assembly.
@@ -66,12 +104,27 @@ public sealed class AddinAssembly
     /// <summary>
     /// Gets the file name portion extracted from <see cref="Path"/>.
     /// </summary>
-    public string Filename { get; }
+    public string Filename { get; internal set; }
 
     /// <summary>
     /// Gets or sets the application GUID when discovered from related API messages.
     /// </summary>
     public string? Guid { get; set; }
+
+    /// <summary>
+    /// Gets the add-in load-failure message reported by add-in data, when available.
+    /// </summary>
+    public string? LoadFailureMessage { get; }
+
+    /// <summary>
+    /// Gets the manifest-reported load time in seconds, when available.
+    /// </summary>
+    public double? LoadTimeSeconds { get; }
+
+    /// <summary>
+    /// Gets the manifest file name reported by add-in data, when available.
+    /// </summary>
+    public string? ManifestFile { get; }
 
     /// <summary>
     /// Gets the recorded exceptions correlated with this assembly.
@@ -96,7 +149,7 @@ public sealed class AddinAssembly
     /// <summary>
     /// Gets the assembly path as recorded in journal text.
     /// </summary>
-    public string Path { get; }
+    public string Path { get; internal set; }
 
     /// <summary>
     /// Gets a value indicating whether the assembly's vendor is not Autodesk (ADSK).
@@ -122,4 +175,10 @@ public sealed class AddinAssembly
     /// Gets the assembly version text when available.
     /// </summary>
     public string? Version { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the add-in was loaded. Disabled add-ins
+    /// and manifests with a load-failure message are reported as not loaded.
+    /// </summary>
+    public bool WasLoaded { get; }
 }

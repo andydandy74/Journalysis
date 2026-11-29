@@ -222,7 +222,7 @@ internal static class JournalRecordBuilder
     private static readonly (string Marker, JournalAddinDataType Type)[] AddinDataMarkers =
     [
         ("[Jrn.DisabledUserAddIn]", JournalAddinDataType.DisabledAddin),
-        ("[Jrn.AddInManifest]", JournalAddinDataType.ManifestData),
+        ("[Jrn.AddInManifest]", JournalAddinDataType.LoadedAddin),
         ("[Jrn.AddInDynamicUpdate]", JournalAddinDataType.ThirdPartyUpdater)
     ];
 

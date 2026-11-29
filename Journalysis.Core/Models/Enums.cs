@@ -26,13 +26,38 @@ public enum JournalAddinDataType
     /// (<c>[Jrn.AddInManifest]</c>), including name, type, class, version, vendor,
     /// code-signing status, load-failure message, and load time.
     /// </summary>
-    ManifestData,
+    LoadedAddin,
 
     /// <summary>
     /// A third-party updater registration for an add-in
     /// (<c>[Jrn.AddInDynamicUpdate]</c>), including updater ID, name, and execution count.
     /// </summary>
     ThirdPartyUpdater
+}
+
+/// <summary>
+/// Identifies how an add-in is registered by an add-in manifest.
+/// </summary>
+/// <remarks>
+/// Derived from the <c>Rvt.Attr.AddInType</c> attribute of a loaded add-in record.
+/// Use Unknown only when the attribute is missing or not recognized.
+/// </remarks>
+public enum AddinType
+{
+    /// <summary>
+    /// Unrecognized or missing add-in type.
+    /// </summary>
+    Unknown = 0,
+
+    /// <summary>
+    /// An external application registered by the manifest.
+    /// </summary>
+    ExternalApplication,
+
+    /// <summary>
+    /// An external command registered by the manifest.
+    /// </summary>
+    ExternalCommand
 }
 
 /// <summary>

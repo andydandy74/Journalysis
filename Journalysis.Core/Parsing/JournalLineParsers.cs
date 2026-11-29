@@ -198,7 +198,7 @@ internal static class JournalLineParser
             line.AddInId = addInId;
         }
 
-        if (line.Type == JournalAddinDataType.ManifestData &&
+        if (line.Type == JournalAddinDataType.LoadedAddin &&
             line.Attributes.TryGetValue("AddInLoadFailureMessage", out var failureMessage) &&
             failureMessage.Contains(','))
         {
