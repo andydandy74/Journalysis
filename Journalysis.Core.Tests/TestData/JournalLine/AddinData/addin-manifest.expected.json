@@ -1,0 +1,15 @@
+{
+  "Type": "ManifestData",
+  "AddInId": "19b8b66a-e435-44da-8b98-4a6ec6e517e1",
+  "LoadTimeSeconds": 0.093,
+  "Attributes": {
+    "AddInManifest": "Autodesk.AddInsManager.addin",
+    "AddInType": "ExternalApplication",
+    "AddInName": "Add-Ins Manager",
+    "AddInVersion": "25.4.60.9",
+    "CommandVendorId": "ADSK",
+    "CommandVendorDescription": "https://knowledge.autodesk.com/search?p=REVITPRODUCTS&search=Systems%20Analysis&sort=score&page=1&knowledgeSource=Product%20Documentation",
+    "AddInCodeSigningStatus": "Unsigned 1",
+    "AddInLoadFailureMessage": "NoError"
+  }
+}

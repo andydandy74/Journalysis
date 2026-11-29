@@ -1,0 +1,1 @@
+' [Jrn.DisabledUserAddIn] Rvt.Attr.AddInName: Autodesk Issues Addin for Revit 2025 Rvt.Attr.AddInId: a5d26e22-4290-4a9c-a8b9-fa69fb43f583 Rvt.Attr.CommandVendorId: ADSK 1
