@@ -57,6 +57,9 @@ namespace Journalysis.Core.Models
         /// </summary>
         public WorksharingSession SecondSession { get; }
 
+        /// <summary>
+        /// Returns the name of the <see cref="SyncEventOverlap"/> type.
+        /// </summary>
         public override string ToString() => nameof(SyncEventOverlap);
     }
 }

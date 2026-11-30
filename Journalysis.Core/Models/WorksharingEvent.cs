@@ -36,5 +36,8 @@ public sealed class WorksharingEvent
     /// </remarks>
     public string Text { get; }
 
+    /// <summary>
+    /// Returns the name of the <see cref="WorksharingEvent"/> type.
+    /// </summary>
     public override string ToString() => nameof(WorksharingEvent);
 }

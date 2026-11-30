@@ -73,6 +73,9 @@ public sealed class RecordedException
     /// </summary>
     public string? StackTrace { get; internal set; }
 
+    /// <summary>
+    /// Returns the name of the <see cref="RecordedException"/> type.
+    /// </summary>
     public override string ToString() => nameof(RecordedException);
 
     /// <summary>

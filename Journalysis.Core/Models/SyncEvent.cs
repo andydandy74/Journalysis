@@ -34,6 +34,9 @@ public sealed class SyncEvent
     /// </summary>
     public DateTime Start { get; }
 
+    /// <summary>
+    /// Returns the name of the <see cref="SyncEvent"/> type.
+    /// </summary>
     public override string ToString() => nameof(SyncEvent);
 
     /// <summary>

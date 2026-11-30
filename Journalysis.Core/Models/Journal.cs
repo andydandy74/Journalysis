@@ -1183,6 +1183,9 @@ public sealed class Journal
     public int ThirdPartyLoadedAssemblyCount =>
         AddinAssemblies.Count(assembly => assembly.ThirdParty && assembly.WasLoaded);
 
+    /// <summary>
+    /// Returns the name of the <see cref="Journal"/> type.
+    /// </summary>
     public override string ToString() => nameof(Journal);
 
     /// <summary>
@@ -1267,10 +1270,27 @@ public sealed class Journal
     /// </summary>
     private sealed class ReferenceEqualityComparer : IEqualityComparer<JournalLine>
     {
+        /// <summary>
+        /// Gets the shared comparer instance.
+        /// </summary>
         public static ReferenceEqualityComparer Instance { get; } = new();
 
+        /// <summary>
+        /// Determines whether two records are the same object instance.
+        /// </summary>
+        /// <param name="x">The first record, which may be <see langword="null"/>.</param>
+        /// <param name="y">The second record, which may be <see langword="null"/>.</param>
+        /// <returns>
+        /// <see langword="true"/> when both references point to the same instance;
+        /// otherwise <see langword="false"/>.
+        /// </returns>
         public bool Equals(JournalLine? x, JournalLine? y) => ReferenceEquals(x, y);
 
+        /// <summary>
+        /// Returns the identity hash code of a record.
+        /// </summary>
+        /// <param name="obj">The record whose identity hash code is returned.</param>
+        /// <returns>A hash code based on object identity rather than record values.</returns>
         public int GetHashCode(JournalLine obj) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(obj);
     }
 }

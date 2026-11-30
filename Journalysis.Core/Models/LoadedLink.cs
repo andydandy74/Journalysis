@@ -48,5 +48,8 @@ public sealed class LoadedLink
     /// </summary>
     public DateTime LoadStart { get; }
 
+    /// <summary>
+    /// Returns the name of the <see cref="LoadedLink"/> type.
+    /// </summary>
     public override string ToString() => nameof(LoadedLink);
 }

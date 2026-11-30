@@ -115,6 +115,9 @@ public sealed class WorksharingLog
     public IReadOnlyList<SyncEventOverlap> SyncEventOverlaps =>
         _syncEventOverlaps ??= SyncEventOverlapAnalyzer.GetSyncEventOverlaps(this);
 
+    /// <summary>
+    /// Returns the name of the <see cref="WorksharingLog"/> type.
+    /// </summary>
     public override string ToString() => nameof(WorksharingLog);
 
     /// <summary>

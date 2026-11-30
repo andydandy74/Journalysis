@@ -275,6 +275,9 @@ public abstract class JournalLine
     /// </remarks>
     public string RawText { get; internal set; }
 
+    /// <summary>
+    /// Returns the name of the concrete record type.
+    /// </summary>
     public override string ToString() => GetType().Name;
 }
 
@@ -284,10 +287,17 @@ public abstract class JournalLine
 /// </summary>
 public sealed class JournalAddinEventLine : JournalLine
 {
+    /// <summary>
+    /// Initializes a parsed <see cref="JournalAddinEventLine"/> record.
+    /// </summary>
+    /// <param name="number">Original physical line number in the source file.</param>
+    /// <param name="rawText">Raw (possibly merged) journal text for this record.</param>
+    /// <param name="block">Timestamp-delimited block number this record belongs to.</param>
     public JournalAddinEventLine(int number, string rawText, int block) : base(number, rawText, block)
     {
     }
 
+    /// <inheritdoc/>
     public override JournalLineKind Kind => JournalLineKind.AddinEvent;
 
     /// <summary>
@@ -307,6 +317,13 @@ public sealed class JournalAddinEventLine : JournalLine
 /// </remarks>
 public sealed class JournalAddinDataLine : JournalLine
 {
+    /// <summary>
+    /// Initializes a parsed <see cref="JournalAddinDataLine"/> record.
+    /// </summary>
+    /// <param name="number">Original physical line number in the source file.</param>
+    /// <param name="rawText">Raw (possibly merged) journal text for this record.</param>
+    /// <param name="block">Timestamp-delimited block number this record belongs to.</param>
+    /// <param name="type">The add-in data marker this record was parsed from.</param>
     public JournalAddinDataLine(
         int number,
         string rawText,
@@ -332,6 +349,7 @@ public sealed class JournalAddinDataLine : JournalLine
     /// </remarks>
     public Dictionary<string, string> Attributes { get; } = new(StringComparer.Ordinal);
 
+    /// <inheritdoc/>
     public override JournalLineKind Kind => JournalLineKind.AddinData;
 
     /// <summary>
@@ -351,6 +369,13 @@ public sealed class JournalAddinDataLine : JournalLine
 /// </summary>
 public sealed class JournalApiMessageLine : JournalLine
 {
+    /// <summary>
+    /// Initializes a parsed <see cref="JournalApiMessageLine"/> record.
+    /// </summary>
+    /// <param name="number">Original physical line number in the source file.</param>
+    /// <param name="rawText">Raw (possibly merged) journal text for this record.</param>
+    /// <param name="block">Timestamp-delimited block number this record belongs to.</param>
+    /// <param name="isError">Whether the message is an API error rather than an API success.</param>
     public JournalApiMessageLine(int number, string rawText, int block, bool isError) : base(number, rawText, block)
     {
         IsError = isError;
@@ -361,6 +386,7 @@ public sealed class JournalApiMessageLine : JournalLine
     /// </summary>
     public bool IsError { get; }
 
+    /// <inheritdoc/>
     public override JournalLineKind Kind => JournalLineKind.ApiMessage;
 
     /// <summary>
@@ -379,6 +405,12 @@ public sealed class JournalApiMessageLine : JournalLine
 /// </summary>
 public sealed class JournalBasicFileInfoLine : JournalLine
 {
+    /// <summary>
+    /// Initializes a parsed <see cref="JournalBasicFileInfoLine"/> record.
+    /// </summary>
+    /// <param name="number">Original physical line number in the source file.</param>
+    /// <param name="rawText">Raw (possibly merged) journal text for this record.</param>
+    /// <param name="block">Timestamp-delimited block number this record belongs to.</param>
     public JournalBasicFileInfoLine(int number, string rawText, int block) : base(number, rawText, block)
     {
     }
@@ -403,6 +435,7 @@ public sealed class JournalBasicFileInfoLine : JournalLine
     /// </summary>
     public string? FileName { get; set; }
 
+    /// <inheritdoc/>
     public override JournalLineKind Kind => JournalLineKind.BasicFileInfo;
 
     /// <summary>
@@ -431,6 +464,12 @@ public sealed class JournalBasicFileInfoLine : JournalLine
 /// </summary>
 public sealed class JournalCommandLine : JournalLine
 {
+    /// <summary>
+    /// Initializes a parsed <see cref="JournalCommandLine"/> record.
+    /// </summary>
+    /// <param name="number">Original physical line number in the source file.</param>
+    /// <param name="rawText">Raw (possibly merged) journal text for this record.</param>
+    /// <param name="block">Timestamp-delimited block number this record belongs to.</param>
     public JournalCommandLine(int number, string rawText, int block) : base(number, rawText, block)
     {
     }
@@ -450,6 +489,7 @@ public sealed class JournalCommandLine : JournalLine
     /// </summary>
     public JournalCommandType? CommandType { get; set; }
 
+    /// <inheritdoc/>
     public override JournalLineKind Kind => JournalLineKind.Command;
 }
 
@@ -458,10 +498,17 @@ public sealed class JournalCommandLine : JournalLine
 /// </summary>
 public sealed class JournalCommentLine : JournalLine
 {
+    /// <summary>
+    /// Initializes a parsed <see cref="JournalCommentLine"/> record.
+    /// </summary>
+    /// <param name="number">Original physical line number in the source file.</param>
+    /// <param name="rawText">Raw (possibly merged) journal text for this record.</param>
+    /// <param name="block">Timestamp-delimited block number this record belongs to.</param>
     public JournalCommentLine(int number, string rawText, int block) : base(number, rawText, block)
     {
     }
 
+    /// <inheritdoc/>
     public override JournalLineKind Kind => JournalLineKind.Comment;
 }
 
@@ -470,6 +517,12 @@ public sealed class JournalCommentLine : JournalLine
 /// </summary>
 public sealed class JournalDataLine : JournalLine
 {
+    /// <summary>
+    /// Initializes a parsed <see cref="JournalDataLine"/> record.
+    /// </summary>
+    /// <param name="number">Original physical line number in the source file.</param>
+    /// <param name="rawText">Raw (possibly merged) journal text for this record.</param>
+    /// <param name="block">Timestamp-delimited block number this record belongs to.</param>
     public JournalDataLine(int number, string rawText, int block) : base(number, rawText, block)
     {
     }
@@ -479,6 +532,7 @@ public sealed class JournalDataLine : JournalLine
     /// </summary>
     public string? Key { get; set; }
 
+    /// <inheritdoc/>
     public override JournalLineKind Kind => JournalLineKind.Data;
 
     /// <summary>
@@ -492,6 +546,12 @@ public sealed class JournalDataLine : JournalLine
 /// </summary>
 public sealed class JournalDirectiveLine : JournalLine
 {
+    /// <summary>
+    /// Initializes a parsed <see cref="JournalDirectiveLine"/> record.
+    /// </summary>
+    /// <param name="number">Original physical line number in the source file.</param>
+    /// <param name="rawText">Raw (possibly merged) journal text for this record.</param>
+    /// <param name="block">Timestamp-delimited block number this record belongs to.</param>
     public JournalDirectiveLine(int number, string rawText, int block) : base(number, rawText, block)
     {
     }
@@ -501,6 +561,7 @@ public sealed class JournalDirectiveLine : JournalLine
     /// </summary>
     public string? Key { get; set; }
 
+    /// <inheritdoc/>
     public override JournalLineKind Kind => JournalLineKind.Directive;
 
     /// <summary>
@@ -514,6 +575,12 @@ public sealed class JournalDirectiveLine : JournalLine
 /// </summary>
 public sealed class JournalExternalEventLine : JournalLine
 {
+    /// <summary>
+    /// Initializes a parsed <see cref="JournalExternalEventLine"/> record.
+    /// </summary>
+    /// <param name="number">Original physical line number in the source file.</param>
+    /// <param name="rawText">Raw (possibly merged) journal text for this record.</param>
+    /// <param name="block">Timestamp-delimited block number this record belongs to.</param>
     public JournalExternalEventLine(int number, string rawText, int block) : base(number, rawText, block)
     {
     }
@@ -538,6 +605,7 @@ public sealed class JournalExternalEventLine : JournalLine
     /// </summary>
     public string? ExternalEventName { get; set; }
 
+    /// <inheritdoc/>
     public override JournalLineKind Kind => JournalLineKind.ExternalEvent;
 
     /// <summary>
@@ -562,6 +630,12 @@ public sealed class JournalExternalEventLine : JournalLine
 /// </remarks>
 public sealed class JournalGuiResourceUsageLine : JournalLine
 {
+    /// <summary>
+    /// Initializes a parsed <see cref="JournalGuiResourceUsageLine"/> record.
+    /// </summary>
+    /// <param name="number">Original physical line number in the source file.</param>
+    /// <param name="rawText">Raw (possibly merged) journal text for this record.</param>
+    /// <param name="block">Timestamp-delimited block number this record belongs to.</param>
     public JournalGuiResourceUsageLine(int number, string rawText, int block) : base(number, rawText, block)
     {
     }
@@ -572,6 +646,7 @@ public sealed class JournalGuiResourceUsageLine : JournalLine
     /// </summary>
     public int? Available { get; set; }
 
+    /// <inheritdoc/>
     public override JournalLineKind Kind => JournalLineKind.GuiResourceUsage;
 
     /// <summary>
@@ -597,6 +672,12 @@ public sealed class JournalGuiResourceUsageLine : JournalLine
 /// </remarks>
 public sealed class JournalKeyboardEventLine : JournalLine
 {
+    /// <summary>
+    /// Initializes a parsed <see cref="JournalKeyboardEventLine"/> record.
+    /// </summary>
+    /// <param name="number">Original physical line number in the source file.</param>
+    /// <param name="rawText">Raw (possibly merged) journal text for this record.</param>
+    /// <param name="block">Timestamp-delimited block number this record belongs to.</param>
     public JournalKeyboardEventLine(int number, string rawText, int block) : base(number, rawText, block)
     {
     }
@@ -608,6 +689,7 @@ public sealed class JournalKeyboardEventLine : JournalLine
     /// </summary>
     public string? Key { get; set; }
 
+    /// <inheritdoc/>
     public override JournalLineKind Kind => JournalLineKind.KeyboardEvent;
 }
 
@@ -616,10 +698,17 @@ public sealed class JournalKeyboardEventLine : JournalLine
 /// </summary>
 public sealed class JournalMemoryMetricsLine : JournalLine
 {
+    /// <summary>
+    /// Initializes a parsed <see cref="JournalMemoryMetricsLine"/> record.
+    /// </summary>
+    /// <param name="number">Original physical line number in the source file.</param>
+    /// <param name="rawText">Raw (possibly merged) journal text for this record.</param>
+    /// <param name="block">Timestamp-delimited block number this record belongs to.</param>
     public JournalMemoryMetricsLine(int number, string rawText, int block) : base(number, rawText, block)
     {
     }
 
+    /// <inheritdoc/>
     public override JournalLineKind Kind => JournalLineKind.MemoryMetrics;
 
     /// <summary>
@@ -662,10 +751,17 @@ public sealed class JournalMemoryMetricsLine : JournalLine
 /// </remarks>
 public sealed class JournalMiscCommandLine : JournalLine
 {
+    /// <summary>
+    /// Initializes a parsed <see cref="JournalMiscCommandLine"/> record.
+    /// </summary>
+    /// <param name="number">Original physical line number in the source file.</param>
+    /// <param name="rawText">Raw (possibly merged) journal text for this record.</param>
+    /// <param name="block">Timestamp-delimited block number this record belongs to.</param>
     public JournalMiscCommandLine(int number, string rawText, int block) : base(number, rawText, block)
     {
     }
 
+    /// <inheritdoc/>
     public override JournalLineKind Kind => JournalLineKind.MiscCommand;
 }
 
@@ -674,6 +770,12 @@ public sealed class JournalMiscCommandLine : JournalLine
 /// </summary>
 public sealed class JournalMouseEventLine : JournalLine
 {
+    /// <summary>
+    /// Initializes a parsed <see cref="JournalMouseEventLine"/> record.
+    /// </summary>
+    /// <param name="number">Original physical line number in the source file.</param>
+    /// <param name="rawText">Raw (possibly merged) journal text for this record.</param>
+    /// <param name="block">Timestamp-delimited block number this record belongs to.</param>
     public JournalMouseEventLine(int number, string rawText, int block) : base(number, rawText, block)
     {
     }
@@ -687,6 +789,7 @@ public sealed class JournalMouseEventLine : JournalLine
     /// </remarks>
     public List<int> Data { get; } = [];
 
+    /// <inheritdoc/>
     public override JournalLineKind Kind => JournalLineKind.MouseEvent;
 
     /// <summary>
@@ -778,6 +881,13 @@ public sealed class JournalMouseEventLine : JournalLine
 /// </remarks>
 public sealed class JournalSystemInformationLine : JournalLine
 {
+    /// <summary>
+    /// Initializes a parsed <see cref="JournalSystemInformationLine"/> record.
+    /// </summary>
+    /// <param name="number">Original physical line number in the source file.</param>
+    /// <param name="rawText">Raw (possibly merged) journal text for this record.</param>
+    /// <param name="block">Timestamp-delimited block number this record belongs to.</param>
+    /// <param name="systemInformationType">The system-information section type this record belongs to.</param>
     public JournalSystemInformationLine(
         int number,
         string rawText,
@@ -793,6 +903,7 @@ public sealed class JournalSystemInformationLine : JournalLine
     /// </summary>
     public int? ItemNumber { get; set; }
 
+    /// <inheritdoc/>
     public override JournalLineKind Kind => JournalLineKind.SystemInformation;
 
     /// <summary>
@@ -816,6 +927,12 @@ public sealed class JournalSystemInformationLine : JournalLine
 /// </summary>
 public sealed class JournalTaskDialogLine : JournalLine
 {
+    /// <summary>
+    /// Initializes a parsed <see cref="JournalTaskDialogLine"/> record.
+    /// </summary>
+    /// <param name="number">Original physical line number in the source file.</param>
+    /// <param name="rawText">Raw (possibly merged) journal text for this record.</param>
+    /// <param name="block">Timestamp-delimited block number this record belongs to.</param>
     public JournalTaskDialogLine(int number, string rawText, int block) : base(number, rawText, block)
     {
     }
@@ -841,6 +958,7 @@ public sealed class JournalTaskDialogLine : JournalLine
     /// </summary>
     public string? DialogId { get; set; }
 
+    /// <inheritdoc/>
     public override JournalLineKind Kind => JournalLineKind.TaskDialog;
 
     /// <summary>
@@ -871,6 +989,12 @@ public sealed record JournalTaskDialogCommandLink(string Id, string Text);
 /// </summary>
 public sealed class JournalTimeStampLine : JournalLine
 {
+    /// <summary>
+    /// Initializes a parsed <see cref="JournalTimeStampLine"/> record.
+    /// </summary>
+    /// <param name="number">Original physical line number in the source file.</param>
+    /// <param name="rawText">Raw (possibly merged) journal text for this record.</param>
+    /// <param name="block">Timestamp-delimited block number this record belongs to.</param>
     public JournalTimeStampLine(int number, string rawText, int block) : base(number, rawText, block)
     {
     }
@@ -890,6 +1014,7 @@ public sealed class JournalTimeStampLine : JournalLine
     /// </summary>
     public JournalDebugInfoType? DebugInfoType { get; set; }
 
+    /// <inheritdoc/>
     public override JournalLineKind Kind => JournalLineKind.TimeStamp;
 
     /// <summary>
@@ -903,6 +1028,12 @@ public sealed class JournalTimeStampLine : JournalLine
 /// </summary>
 public sealed class JournalUiEventLine : JournalLine
 {
+    /// <summary>
+    /// Initializes a parsed <see cref="JournalUiEventLine"/> record.
+    /// </summary>
+    /// <param name="number">Original physical line number in the source file.</param>
+    /// <param name="rawText">Raw (possibly merged) journal text for this record.</param>
+    /// <param name="block">Timestamp-delimited block number this record belongs to.</param>
     public JournalUiEventLine(int number, string rawText, int block) : base(number, rawText, block)
     {
     }
@@ -912,6 +1043,7 @@ public sealed class JournalUiEventLine : JournalLine
     /// </summary>
     public List<string> Data { get; } = [];
 
+    /// <inheritdoc/>
     public override JournalLineKind Kind => JournalLineKind.UiEvent;
 
     /// <summary>
@@ -925,6 +1057,13 @@ public sealed class JournalUiEventLine : JournalLine
 /// </summary>
 public sealed class JournalWorksharingEventLine : JournalLine
 {
+    /// <summary>
+    /// Initializes a parsed <see cref="JournalWorksharingEventLine"/> record.
+    /// </summary>
+    /// <param name="number">Original physical line number in the source file.</param>
+    /// <param name="rawText">Raw (possibly merged) journal text for this record.</param>
+    /// <param name="block">Timestamp-delimited block number this record belongs to.</param>
+    /// <param name="entryType">The SLOG entry type (Event or Metadata).</param>
     public JournalWorksharingEventLine(
         int number,
         string rawText,
@@ -945,6 +1084,7 @@ public sealed class JournalWorksharingEventLine : JournalLine
     /// </summary>
     public JournalWorksharingEntryType EntryType { get; }
 
+    /// <inheritdoc/>
     public override JournalLineKind Kind => JournalLineKind.WorksharingEvent;
 
     /// <summary>

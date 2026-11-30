@@ -55,6 +55,9 @@ public sealed class LoadedModel
     /// </remarks>
     public string? Path { get; }
 
+    /// <summary>
+    /// Returns the name of the <see cref="LoadedModel"/> type.
+    /// </summary>
     public override string ToString() => nameof(LoadedModel);
 
     /// <summary>
@@ -167,6 +170,9 @@ public sealed class LoadedModelEvent
     /// </summary>
     public JournalLine JournalLine { get; }
 
+    /// <summary>
+    /// Returns the name of the <see cref="LoadedModelEvent"/> type.
+    /// </summary>
     public override string ToString() => nameof(LoadedModelEvent);
 
     /// <summary>

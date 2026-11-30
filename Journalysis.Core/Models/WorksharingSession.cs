@@ -157,6 +157,9 @@ public sealed class WorksharingSession
     public IReadOnlyList<SyncEvent> SyncEvents =>
         _syncEvents ??= (IReadOnlyList<SyncEvent>)SyncEventAnalyzer.GetSyncEvents(this);
 
+    /// <summary>
+    /// Returns the name of the <see cref="WorksharingSession"/> type.
+    /// </summary>
     public override string ToString() => nameof(WorksharingSession);
 
     /// <summary>
@@ -169,6 +172,10 @@ public sealed class WorksharingSession
     /// </summary>
     public bool WasTerminatedProperly => End is not null;
 
+    /// <summary>
+    /// Appends a parsed event to this session.
+    /// </summary>
+    /// <param name="worksharingEvent">The event to add.</param>
     internal void AddEvent(WorksharingEvent worksharingEvent) =>
         _events.Add(worksharingEvent);
 
@@ -213,6 +220,12 @@ public sealed class WorksharingSession
         return WorksharingSessionType.Unknown;
     }
 
+    /// <summary>
+    /// Classifies the session from the events collected so far.
+    /// </summary>
+    /// <remarks>
+    /// Called by the parser after all worksharing-log lines have been processed.
+    /// </remarks>
     internal void FinalizeParsing() =>
         SessionType = DetermineSessionType();
 
