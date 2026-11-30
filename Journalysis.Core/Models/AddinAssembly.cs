@@ -152,18 +152,27 @@ public sealed class AddinAssembly
     public string Path { get; internal set; }
 
     /// <summary>
-    /// Gets a value indicating whether the assembly's vendor is not Autodesk (ADSK).
+    /// Gets a value indicating whether the assembly is from a vendor other than Autodesk.
     /// </summary>
     /// <remarks>
-    /// Assigned by analysis from <see cref="Vendor"/> using a case-insensitive comparison.
+    /// Assigned by analysis from <see cref="Vendor"/> using a case-insensitive comparison with ADSK,
+    /// and from <see cref="VendorDetails"/> using a case-insensitive prefix check for Autodesk.
+    /// Either an ADSK vendor ID or vendor details starting with Autodesk makes this value false.
     /// When <see cref="Vendor"/> is missing, a correlated external event's vendor ID is used.
-    /// A missing vendor counts as third party.
+    /// When both vendor sources are missing, the assembly counts as third party.
     /// </remarks>
     public bool ThirdParty { get; internal set; }
 
     /// <summary>
     /// Gets the vendor name when available.
     /// </summary>
+    /// <remarks>
+    /// For assemblies discovered from load comments, the vendor is inferred as ADSK
+    /// when the assembly name starts with Autodesk (case-insensitive), or when the
+    /// recorded path starts with C:\Program Files\Autodesk\ but not with the
+    /// C:\Program Files\Autodesk\Revit\Addins\ folder used for third-party add-ins;
+    /// otherwise it is null.
+    /// </remarks>
     public string? Vendor { get; }
 
     /// <summary>

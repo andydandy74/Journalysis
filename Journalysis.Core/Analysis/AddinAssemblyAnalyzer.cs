@@ -403,8 +403,7 @@ internal static class AddinAssemblyAnalyzer
             if (owner.Vendor is null &&
                 !string.IsNullOrWhiteSpace(externalEvent.VendorId))
             {
-                owner.ThirdParty = !string.Equals(
-                    externalEvent.VendorId, "ADSK", StringComparison.OrdinalIgnoreCase);
+                ApplyThirdPartyFlag(owner, externalEvent.VendorId);
             }
 
             owner.Events.Add(externalEvent);
@@ -522,13 +521,21 @@ internal static class AddinAssemblyAnalyzer
     }
 
     /// <summary>
-    /// Flags an assembly as third party unless its vendor is Autodesk (ADSK).
+    /// Flags an assembly as third party unless its vendor is Autodesk (ADSK)
+    /// or its vendor details start with Autodesk.
     /// </summary>
     /// <param name="assembly">Assembly to update.</param>
-    private static void ApplyThirdPartyFlag(AddinAssembly assembly)
+    /// <param name="vendor">
+    /// Vendor ID to evaluate instead of <see cref="AddinAssembly.Vendor"/>,
+    /// used when only a correlated external event supplies one.
+    /// </param>
+    private static void ApplyThirdPartyFlag(AddinAssembly assembly, string? vendor = null)
     {
-        assembly.ThirdParty = !string.Equals(
-            assembly.Vendor, "ADSK", StringComparison.OrdinalIgnoreCase);
+        vendor ??= assembly.Vendor;
+
+        assembly.ThirdParty =
+            !string.Equals(vendor, "ADSK", StringComparison.OrdinalIgnoreCase) &&
+            assembly.VendorDetails?.StartsWith("Autodesk", StringComparison.OrdinalIgnoreCase) != true;
     }
 
     /// <summary>
@@ -748,12 +755,25 @@ internal static class AddinAssemblyAnalyzer
             break;
         }
 
+        // Load comments carry no vendor metadata; infer ADSK from an Autodesk-prefixed
+        // name or an Autodesk program-files path, excluding the Revit AddIns folder
+        // where third-party add-ins are installed.
+        const string autodeskProgramFiles = @"C:\Program Files\Autodesk\";
+        const string thirdPartyAddIns = @"C:\Program Files\Autodesk\Revit\Addins\";
+
+        var vendor =
+            name.StartsWith("Autodesk", StringComparison.OrdinalIgnoreCase) ||
+            (path.StartsWith(autodeskProgramFiles, StringComparison.OrdinalIgnoreCase) &&
+             !path.StartsWith(thirdPartyAddIns, StringComparison.OrdinalIgnoreCase))
+                ? "ADSK"
+                : null;
+
         var assembly = new AddinAssembly(
             name: name,
             className: null,
             path: path,
             version: version,
-            vendor: null,
+            vendor: vendor,
             vendorDetails: null,
             initialEvent: comment,
             wasLoaded: true);
