@@ -131,9 +131,29 @@ public sealed class Journal
     private IReadOnlyList<JournalApiMessageLine>? _apiErrors;
     private DateTime? _date;
     private bool _dateInitialized;
+    private int? _finalGdiObjectsAvailable;
+    private bool _finalGdiObjectsAvailableInitialized;
+    private int? _finalGdiObjectsUsed;
+    private bool _finalGdiObjectsUsedInitialized;
+    private int? _finalGdiObjectsUser;
+    private bool _finalGdiObjectsUserInitialized;
+    private int? _finalRamAvailable;
+    private bool _finalRamAvailableInitialized;
+    private int? _finalRamUsed;
+    private bool _finalRamUsedInitialized;
+    private int? _finalVmAvailable;
+    private bool _finalVmAvailableInitialized;
+    private int? _finalVmUsed;
+    private bool _finalVmUsedInitialized;
     private int _firstChanceExceptionCount;
     private bool _firstChanceExceptionCountInitialized;
     private GuiResourceTimeline? _guiResourceTimeline;
+    private int? _initialGdiObjectsAvailable;
+    private bool _initialGdiObjectsAvailableInitialized;
+    private int? _initialGdiObjectsUsed;
+    private bool _initialGdiObjectsUsedInitialized;
+    private int? _initialGdiObjectsUser;
+    private bool _initialGdiObjectsUserInitialized;
     private bool? _isInPlaybackMode;
     private LinkedAnalysisResult? _assemblyExceptionAnalysis;
     private IReadOnlyList<LoadedModel>? _loadedModels;
@@ -209,6 +229,153 @@ public sealed class Journal
             }
 
             return _date;
+        }
+    }
+
+    /// <summary>
+    /// Gets the last available-GDI-objects count recorded in a GUI resource-usage record,
+    /// computed on first access and cached. Null when no record reports it.
+    /// </summary>
+    public int? FinalGdiObjectsAvailable
+    {
+        get
+        {
+            if (!_finalGdiObjectsAvailableInitialized)
+            {
+                _finalGdiObjectsAvailable = Lines.OfType<JournalGuiResourceUsageLine>()
+                    .Select(line => line.Available)
+                    .LastOrDefault(value => value.HasValue);
+
+                _finalGdiObjectsAvailableInitialized = true;
+            }
+
+            return _finalGdiObjectsAvailable;
+        }
+    }
+
+    /// <summary>
+    /// Gets the last used-GDI-objects count recorded in a GUI resource-usage record,
+    /// computed on first access and cached. Null when no record reports it.
+    /// </summary>
+    public int? FinalGdiObjectsUsed
+    {
+        get
+        {
+            if (!_finalGdiObjectsUsedInitialized)
+            {
+                _finalGdiObjectsUsed = Lines.OfType<JournalGuiResourceUsageLine>()
+                    .Select(line => line.Used)
+                    .LastOrDefault(value => value.HasValue);
+
+                _finalGdiObjectsUsedInitialized = true;
+            }
+
+            return _finalGdiObjectsUsed;
+        }
+    }
+
+    /// <summary>
+    /// Gets the last used-User-objects count recorded in a GUI resource-usage record,
+    /// computed on first access and cached. Null when no record reports it.
+    /// </summary>
+    public int? FinalGdiObjectsUser
+    {
+        get
+        {
+            if (!_finalGdiObjectsUserInitialized)
+            {
+                _finalGdiObjectsUser = Lines.OfType<JournalGuiResourceUsageLine>()
+                    .Select(line => line.User)
+                    .LastOrDefault(value => value.HasValue);
+
+                _finalGdiObjectsUserInitialized = true;
+            }
+
+            return _finalGdiObjectsUser;
+        }
+    }
+
+    /// <summary>
+    /// Gets the last available RAM (MB) recorded in a memory-metrics record,
+    /// computed on first access and cached. Null when no record reports it.
+    /// </summary>
+    public int? FinalRamAvailable
+    {
+        get
+        {
+            if (!_finalRamAvailableInitialized)
+            {
+                _finalRamAvailable = Lines.OfType<JournalMemoryMetricsLine>()
+                    .Select(line => line.RamAvailable)
+                    .LastOrDefault(value => value.HasValue);
+
+                _finalRamAvailableInitialized = true;
+            }
+
+            return _finalRamAvailable;
+        }
+    }
+
+    /// <summary>
+    /// Gets the last used RAM (MB) recorded in a memory-metrics record,
+    /// computed on first access and cached. Null when no record reports it.
+    /// </summary>
+    public int? FinalRamUsed
+    {
+        get
+        {
+            if (!_finalRamUsedInitialized)
+            {
+                _finalRamUsed = Lines.OfType<JournalMemoryMetricsLine>()
+                    .Select(line => line.RamUsed)
+                    .LastOrDefault(value => value.HasValue);
+
+                _finalRamUsedInitialized = true;
+            }
+
+            return _finalRamUsed;
+        }
+    }
+
+    /// <summary>
+    /// Gets the last available virtual memory (MB) recorded in a memory-metrics record,
+    /// computed on first access and cached. Null when no record reports it.
+    /// </summary>
+    public int? FinalVmAvailable
+    {
+        get
+        {
+            if (!_finalVmAvailableInitialized)
+            {
+                _finalVmAvailable = Lines.OfType<JournalMemoryMetricsLine>()
+                    .Select(line => line.VmAvailable)
+                    .LastOrDefault(value => value.HasValue);
+
+                _finalVmAvailableInitialized = true;
+            }
+
+            return _finalVmAvailable;
+        }
+    }
+
+    /// <summary>
+    /// Gets the last used virtual memory (MB) recorded in a memory-metrics record,
+    /// computed on first access and cached. Null when no record reports it.
+    /// </summary>
+    public int? FinalVmUsed
+    {
+        get
+        {
+            if (!_finalVmUsedInitialized)
+            {
+                _finalVmUsed = Lines.OfType<JournalMemoryMetricsLine>()
+                    .Select(line => line.VmUsed)
+                    .LastOrDefault(value => value.HasValue);
+
+                _finalVmUsedInitialized = true;
+            }
+
+            return _finalVmUsed;
         }
     }
 
@@ -443,6 +610,69 @@ public sealed class Journal
     /// Analysis is performed on first access and then cached.
     /// </summary>
     public bool HasWorksharingSessions => WorksharingSessionCount > 0;
+
+    /// <summary>
+    /// Gets the first available-GDI-objects count recorded in a GUI resource-usage record,
+    /// computed on first access and cached. Null when no record reports it.
+    /// </summary>
+    public int? InitialGdiObjectsAvailable
+    {
+        get
+        {
+            if (!_initialGdiObjectsAvailableInitialized)
+            {
+                _initialGdiObjectsAvailable = Lines.OfType<JournalGuiResourceUsageLine>()
+                    .Select(line => line.Available)
+                    .FirstOrDefault(value => value.HasValue);
+
+                _initialGdiObjectsAvailableInitialized = true;
+            }
+
+            return _initialGdiObjectsAvailable;
+        }
+    }
+
+    /// <summary>
+    /// Gets the first used-GDI-objects count recorded in a GUI resource-usage record,
+    /// computed on first access and cached. Null when no record reports it.
+    /// </summary>
+    public int? InitialGdiObjectsUsed
+    {
+        get
+        {
+            if (!_initialGdiObjectsUsedInitialized)
+            {
+                _initialGdiObjectsUsed = Lines.OfType<JournalGuiResourceUsageLine>()
+                    .Select(line => line.Used)
+                    .FirstOrDefault(value => value.HasValue);
+
+                _initialGdiObjectsUsedInitialized = true;
+            }
+
+            return _initialGdiObjectsUsed;
+        }
+    }
+
+    /// <summary>
+    /// Gets the first used-User-objects count recorded in a GUI resource-usage record,
+    /// computed on first access and cached. Null when no record reports it.
+    /// </summary>
+    public int? InitialGdiObjectsUser
+    {
+        get
+        {
+            if (!_initialGdiObjectsUserInitialized)
+            {
+                _initialGdiObjectsUser = Lines.OfType<JournalGuiResourceUsageLine>()
+                    .Select(line => line.User)
+                    .FirstOrDefault(value => value.HasValue);
+
+                _initialGdiObjectsUserInitialized = true;
+            }
+
+            return _initialGdiObjectsUser;
+        }
+    }
 
     /// <summary>
     /// Gets the available RAM from the initial memory-metrics line, when available.
