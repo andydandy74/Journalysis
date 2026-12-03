@@ -414,8 +414,8 @@ public enum JournalLineKind
     SystemInformation,
 
     /// <summary>
-    /// Multi-line TaskDialog comment recording a message, dialog id, standard
-    /// buttons, optional command links, and an optional default button.
+    /// Multi-line TaskDialog comment recording a message, optional dialog id,
+    /// standard buttons, optional command links, and an optional default button.
     /// Standard button names are documented by <see cref="JournalTaskDialogCommonButton"/>.
     /// </summary>
     TaskDialog,

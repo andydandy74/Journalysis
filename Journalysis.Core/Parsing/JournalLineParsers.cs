@@ -1684,13 +1684,6 @@ internal static class JournalLineParser
                 "TaskDialog message has no closing quote."));
         }
 
-        if (line.DialogId is null)
-        {
-            throw new FormatException(BuildParseErrorMessage(
-                line,
-                "TaskDialog id is missing or empty."));
-        }
-
         if (line.CommonButtons is null)
         {
             throw new FormatException(BuildParseErrorMessage(
