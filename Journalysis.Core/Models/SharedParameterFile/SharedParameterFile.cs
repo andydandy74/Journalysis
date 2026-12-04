@@ -14,6 +14,12 @@ namespace Journalysis.Core.Models;
 public sealed class SharedParameterFile
 {
     /// <summary>
+    /// Gets the encoding names accepted by <see cref="IsEncodingCorrect"/>: UTF-16 LE, UTF-8, and ANSI.
+    /// </summary>
+    public static IReadOnlyList<string> ExpectedEncodingNames { get; } =
+        Array.AsReadOnly(["UTF-16 LE", "UTF-8", "ANSI"]);
+
+    /// <summary>
     /// Initializes a parsed shared parameter file.
     /// </summary>
     /// <param name="comments">
@@ -23,22 +29,41 @@ public sealed class SharedParameterFile
     /// <param name="minVersion">Minimum supported file format version, when available.</param>
     /// <param name="groups">Groups in file order.</param>
     /// <param name="parameters">Parameters in file order.</param>
+    /// <param name="encoding">
+    /// Encoding detected from the source bytes: UTF-16 LE, UTF-16 BE, UTF-8, or ANSI.
+    /// Inline text is reported as UTF-16 LE.
+    /// </param>
+    /// <param name="replacementCharacterCount">
+    /// Number of U+FFFD replacement characters found in the parsed lines.
+    /// </param>
+    /// <param name="parsingErrors">
+    /// Recoverable parsing errors, or <see langword="null"/> when no errors were reported.
+    /// </param>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="comments"/>, <paramref name="groups"/>, or <paramref name="parameters"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="groups"/> or <paramref name="parameters"/> contains <see langword="null"/> entries.
+    /// <paramref name="groups"/>, <paramref name="parameters"/>, or <paramref name="parsingErrors"/>
+    /// contains <see langword="null"/> entries.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="replacementCharacterCount"/> is negative.
     /// </exception>
     public SharedParameterFile(
         string comments,
         int? version,
         int? minVersion,
         IEnumerable<SharedParameterGroup> groups,
-        IEnumerable<SharedParameter> parameters)
+        IEnumerable<SharedParameter> parameters,
+        string encoding,
+        int replacementCharacterCount,
+        IReadOnlyList<SharedParameterFileParsingError>? parsingErrors = null)
     {
         ArgumentNullException.ThrowIfNull(comments);
         ArgumentNullException.ThrowIfNull(groups);
         ArgumentNullException.ThrowIfNull(parameters);
+        ArgumentException.ThrowIfNullOrWhiteSpace(encoding);
+        ArgumentOutOfRangeException.ThrowIfNegative(replacementCharacterCount);
 
         var groupSnapshot = groups.ToArray();
         var parameterSnapshot = parameters.ToArray();
@@ -53,11 +78,20 @@ public sealed class SharedParameterFile
             throw new ArgumentException("Parameters cannot contain null entries.", nameof(parameters));
         }
 
+        var parsingErrorSnapshot = parsingErrors?.ToArray() ?? Array.Empty<SharedParameterFileParsingError>();
+        if (parsingErrorSnapshot.Any(x => x is null))
+        {
+            throw new ArgumentException("Parsing errors cannot contain null entries.", nameof(parsingErrors));
+        }
+
         Comments = comments;
+        Encoding = encoding;
+        ReplacementCharacterCount = replacementCharacterCount;
         Version = version;
         MinVersion = minVersion;
         Groups = Array.AsReadOnly(groupSnapshot);
         Parameters = Array.AsReadOnly(parameterSnapshot);
+        ParsingErrors = Array.AsReadOnly(parsingErrorSnapshot);
     }
 
     /// <summary>
@@ -65,6 +99,52 @@ public sealed class SharedParameterFile
     /// </summary>
     /// <remarks>An empty string is returned when the file has no leading comments.</remarks>
     public string Comments { get; }
+
+    /// <summary>
+    /// Gets the encoding detected from the source bytes: UTF-16 LE, UTF-16 BE, UTF-8, or ANSI.
+    /// A UTF-16 LE (FF FE), UTF-16 BE (FE FF) or UTF-8 (EF BB BF) BOM selects the encoding;
+    /// without a BOM, strictly valid UTF-8 bytes are reported as UTF-8 and the rest as ANSI.
+    /// Inline text is reported as UTF-16 LE.
+    /// </summary>
+    public string Encoding { get; }
+
+    /// <summary>
+    /// Gets the number of Unicode replacement characters (U+FFFD) found while parsing.
+    /// </summary>
+    /// <remarks>
+    /// A non-zero count usually means the source bytes were not decoded cleanly, for example a
+    /// file reported as UTF-8 that contains invalid sequences. The count is supplied by the parser;
+    /// inline text is counted the same way.
+    /// </remarks>
+    public int ReplacementCharacterCount { get; }
+
+    /// <summary>
+    /// Gets whether any replacement character was found in the parsed lines.
+    /// </summary>
+    /// <remarks>Equivalent to <see cref="ReplacementCharacterCount"/> &gt; 0.</remarks>
+    public bool HasReplacementCharacters => ReplacementCharacterCount > 0;
+
+    /// <summary>
+    /// Determines whether this file's encoding matches the expected encoding.
+    /// </summary>
+    /// <param name="expectedEncoding">
+    /// One of the names in <see cref="ExpectedEncodingNames"/>, compared case-insensitively.
+    /// </param>
+    /// <returns><see langword="true"/> when <see cref="Encoding"/> matches; otherwise <see langword="false"/>.</returns>
+    /// <exception cref="ArgumentException"><paramref name="expectedEncoding"/> is not a supported name.</exception>
+    public bool IsEncodingCorrect(string expectedEncoding)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(expectedEncoding);
+
+        if (!ExpectedEncodingNames.Contains(expectedEncoding, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException(
+                $"Unknown expected encoding '{expectedEncoding}'. Valid values: {string.Join(", ", ExpectedEncodingNames)}.",
+                nameof(expectedEncoding));
+        }
+
+        return string.Equals(Encoding, expectedEncoding, StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>Gets the groups in file order.</summary>
     public IReadOnlyList<SharedParameterGroup> Groups { get; }
@@ -80,6 +160,15 @@ public sealed class SharedParameterFile
 
     /// <summary>Gets the number of parameters in the file.</summary>
     public int ParameterCount => Parameters.Count;
+
+    /// <summary>Gets whether any recoverable parsing errors were reported.</summary>
+    public bool HasParsingErrors => ParsingErrors.Count > 0;
+
+    /// <summary>Gets the number of recoverable parsing errors.</summary>
+    public int ParsingErrorCount => ParsingErrors.Count;
+
+    /// <summary>Gets recoverable parsing errors in encounter order.</summary>
+    public IReadOnlyList<SharedParameterFileParsingError> ParsingErrors { get; }
 
     /// <summary>Gets the current file format version, when available.</summary>
     public int? Version { get; }

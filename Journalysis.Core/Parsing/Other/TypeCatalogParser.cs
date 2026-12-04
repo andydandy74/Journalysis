@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text;
 using Journalysis.Core.Models;
 
 namespace Journalysis.Core.Parsing;
@@ -57,7 +56,7 @@ public sealed class TypeCatalogParser
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
         var bytes = File.ReadAllBytes(path);
-        var (encodingName, encoding) = DetectEncoding(bytes);
+        var (encodingName, encoding) = SharedTextFileEncoding.Detect(bytes);
         using var reader = new StreamReader(new MemoryStream(bytes), encoding, detectEncodingFromByteOrderMarks: false);
         return Parse(reader, encodingName);
     }
@@ -129,41 +128,6 @@ public sealed class TypeCatalogParser
 
     private static int CountReplacementCharacters(string line) =>
         line.Count(character => character == '\uFFFD');
-
-    private static (string Name, Encoding Encoding) DetectEncoding(byte[] bytes)
-    {
-        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
-        {
-            return ("UTF-16 LE", Encoding.Unicode);
-        }
-
-        if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
-        {
-            return ("UTF-16 BE", Encoding.BigEndianUnicode);
-        }
-
-        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
-        {
-            return ("UTF-8", new UTF8Encoding(false));
-        }
-
-        return IsStrictUtf8(bytes)
-            ? ("UTF-8", new UTF8Encoding(false))
-            : ("ANSI", Encoding.Latin1);
-    }
-
-    private static bool IsStrictUtf8(byte[] bytes)
-    {
-        try
-        {
-            _ = new UTF8Encoding(false, true).GetCharCount(bytes);
-            return true;
-        }
-        catch (DecoderFallbackException)
-        {
-            return false;
-        }
-    }
 
     private static TypeCatalogParameter ParseParameterDeclaration(string declaration, int lineNumber)
     {
