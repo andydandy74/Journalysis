@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 
 namespace Journalysis.Core.Models;
 
@@ -28,6 +29,33 @@ public sealed class TypeCatalog
     /// </summary>
     public static IReadOnlyList<string> ExpectedEncodingNames { get; } =
         Array.AsReadOnly(["UTF-16 LE", "UTF-8", "ANSI"]);
+
+    /// <summary>
+    /// Resolves one of <see cref="ExpectedEncodingNames"/> to its canonical name and <see cref="System.Text.Encoding"/>.
+    /// </summary>
+    /// <param name="name">Encoding name, compared case-insensitively.</param>
+    /// <returns>The canonical name paired with an encoding whose preamble is written when exporting.</returns>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is not a supported encoding name.</exception>
+    public static (string Name, Encoding Encoding) ResolveEncoding(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        var canonical = ExpectedEncodingNames.FirstOrDefault(x =>
+            string.Equals(x, name, StringComparison.OrdinalIgnoreCase));
+        if (canonical is null)
+        {
+            throw new ArgumentException(
+                $"Unknown encoding '{name}'. Valid values: {string.Join(", ", ExpectedEncodingNames)}.",
+                nameof(name));
+        }
+
+        return canonical switch
+        {
+            "UTF-16 LE" => (canonical, System.Text.Encoding.Unicode),
+            "UTF-8" => (canonical, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true)),
+            _ => (canonical, System.Text.Encoding.Latin1)
+        };
+    }
 
     private IReadOnlyList<TypeCatalogType>? _identicalTypes;
     private IReadOnlyList<string>? _emptyParameterNames;
@@ -239,6 +267,201 @@ public sealed class TypeCatalog
         return null;
     }
 
+    /// <summary>
+    /// Returns a new catalog with every parameter whose name matches one of <paramref name="names"/> removed,
+    /// together with that column's value from every type.
+    /// </summary>
+    /// <param name="names">
+    /// Exact, case-sensitive parameter names. Duplicate values are ignored; every column with a matching
+    /// name is removed.
+    /// </param>
+    /// <returns>A new catalog with the remaining parameters and values, in file order.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="names"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="names"/> contains <see langword="null"/> entries, or a supplied name matches no parameter.
+    /// </exception>
+    public TypeCatalog DropColumns(params string[] names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        if (names.Any(name => name is null))
+        {
+            throw new ArgumentException("Column names cannot contain null entries.", nameof(names));
+        }
+
+        var drop = new HashSet<string>(names, StringComparer.Ordinal);
+        foreach (var name in drop)
+        {
+            if (!Parameters.Any(parameter => string.Equals(parameter.Name, name, StringComparison.Ordinal)))
+            {
+                throw new ArgumentException($"No parameter named '{name}' was found.", nameof(names));
+            }
+        }
+
+        var keep = Enumerable.Range(0, Parameters.Count)
+            .Where(index => !drop.Contains(Parameters[index].Name))
+            .ToArray();
+
+        var parameters = keep.Select(index =>
+            new TypeCatalogParameter(Parameters[index].Name, Parameters[index].ParameterType, Parameters[index].Units))
+            .ToArray();
+        var types = Types.Select(type =>
+            new TypeCatalogType(type.Name, keep.Where(index => index < type.Values.Count).Select(index => type.Values[index])))
+            .ToArray();
+
+        return CreateEdited(parameters, types);
+    }
+
+    /// <summary>
+    /// Returns a new catalog with every type whose name matches one of <paramref name="names"/> removed.
+    /// </summary>
+    /// <param name="names">
+    /// Exact, case-sensitive type names. Duplicate values are ignored; every type with a matching name is removed.
+    /// </param>
+    /// <returns>A new catalog with the remaining types, in file order.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="names"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="names"/> contains <see langword="null"/> entries, or a supplied name matches no type.
+    /// </exception>
+    public TypeCatalog DropTypes(params string[] names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        if (names.Any(name => name is null))
+        {
+            throw new ArgumentException("Type names cannot contain null entries.", nameof(names));
+        }
+
+        var drop = new HashSet<string>(names, StringComparer.Ordinal);
+        foreach (var name in drop)
+        {
+            if (!Types.Any(type => string.Equals(type.Name, name, StringComparison.Ordinal)))
+            {
+                throw new ArgumentException($"No type named '{name}' was found.", nameof(names));
+            }
+        }
+
+        var types = Types.Where(type => !drop.Contains(type.Name)).ToArray();
+        var parameters = Parameters.Select(parameter =>
+            new TypeCatalogParameter(parameter.Name, parameter.ParameterType, parameter.Units))
+            .ToArray();
+
+        return CreateEdited(parameters, types);
+    }
+
+    /// <summary>
+    /// Serializes the catalog back to Revit type-catalog text.
+    /// </summary>
+    /// <returns>
+    /// The declaration line followed by one line per type, joined with <c>\n</c> without a trailing newline.
+    /// </returns>
+    /// <remarks>
+    /// This is not a byte-for-byte reconstruction: line breaks are normalized, and values beyond the declared
+    /// parameter count are omitted. Use <see cref="ResolveEncoding"/> to obtain an encoding for writing the text.
+    /// </remarks>
+    public string Export()
+    {
+        var lines = new List<string>
+        {
+            Delimiter + string.Join(Delimiter, Parameters.Select(parameter =>
+                $"{parameter.Name}##{parameter.ParameterType}##{parameter.Units}"))
+        };
+
+        foreach (var type in Types)
+        {
+            lines.Add(string.Join(Delimiter, new[] { type.Name }.Concat(type.Values.Take(Parameters.Count))));
+        }
+
+        return string.Join("\n", lines);
+    }
+
+    /// <summary>
+    /// Returns a new catalog with its types reordered by name using natural (numeric-aware) ordering.
+    /// </summary>
+    /// <returns>A new catalog with the same parameters and values, with types in natural name order.</returns>
+    /// <remarks>
+    /// Name chunks are compared case-insensitively; digit chunks are compared by numeric value, so
+    /// <c>Type2</c> sorts before <c>Type10</c>. Names that compare equal keep their original file order.
+    /// </remarks>
+    public TypeCatalog SortTypes()
+    {
+        var types = Types.OrderBy(type => type.Name, NaturalNameComparer.Instance).ToArray();
+        var parameters = Parameters.Select(parameter =>
+            new TypeCatalogParameter(parameter.Name, parameter.ParameterType, parameter.Units))
+            .ToArray();
+
+        return CreateEdited(parameters, types);
+    }
+
+    /// <summary>
+    /// Returns a new catalog with its parameter declarations reordered by name using natural
+    /// (numeric-aware) ordering, moving each type's values with their column.
+    /// </summary>
+    /// <returns>A new catalog with parameters in natural name order and type values shifted to match.</returns>
+    /// <remarks>
+    /// Name chunks are compared case-insensitively; digit chunks are compared by numeric value, so
+    /// <c>Param2</c> sorts before <c>Param10</c>. Names that compare equal keep their original file order.
+    /// Values absent from a type line remain absent rather than being padded.
+    /// </remarks>
+    public TypeCatalog SortParameters()
+    {
+        var order = Enumerable.Range(0, Parameters.Count)
+            .OrderBy(index => Parameters[index].Name, NaturalNameComparer.Instance)
+            .ToArray();
+
+        var parameters = order.Select(index =>
+            new TypeCatalogParameter(Parameters[index].Name, Parameters[index].ParameterType, Parameters[index].Units))
+            .ToArray();
+        var types = Types.Select(type =>
+            new TypeCatalogType(type.Name,
+                order.Where(index => index < type.Values.Count).Select(index => type.Values[index])))
+            .ToArray();
+
+        return CreateEdited(parameters, types);
+    }
+
+    private static readonly System.Text.Encoding MisreadEncoding =
+        System.Text.Encoding.GetEncoding(
+            28591, EncoderFallback.ExceptionFallback, DecoderFallback.ReplacementFallback);
+    private static readonly System.Text.Encoding Utf8WithReplacement =
+        new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+
+    /// <summary>
+    /// Returns a new catalog with text that was misread as ANSI/Latin-1 re-decoded as UTF-8.
+    /// </summary>
+    /// <returns>A new catalog whose string fields have been round-tripped through Latin-1 bytes.</returns>
+    /// <remarks>
+    /// Each parameter name, parameter type, unit, type name and value is encoded back to bytes with
+    /// Latin-1 and decoded as UTF-8. This repairs genuine mojibake (for example <c>Ã¼</c> becomes
+    /// <c>ü</c>) but cannot recover characters that were already replaced with U+FFFD in the source:
+    /// those remain U+FFFD and are reflected in <see cref="ReplacementCharacterCount"/>. A field is
+    /// changed only when its round-trip introduces no U+FFFD, so already-correct text is left intact.
+    /// Fields containing characters outside Latin-1 are left unchanged because they cannot be mojibake
+    /// from that encoding.
+    /// </remarks>
+    public TypeCatalog RepairMojibake()
+    {
+        var parameters = Parameters.Select(parameter => new TypeCatalogParameter(
+            RepairText(parameter.Name), RepairText(parameter.ParameterType), RepairText(parameter.Units)))
+            .ToArray();
+        var types = Types.Select(type =>
+            new TypeCatalogType(RepairText(type.Name), type.Values.Select(RepairText)))
+            .ToArray();
+
+        return CreateEdited(parameters, types);
+    }
+
+    private static string RepairText(string text)
+    {
+        try
+        {
+            var repaired = Utf8WithReplacement.GetString(MisreadEncoding.GetBytes(text));
+            return CountReplacementCharacters(repaired) == 0 ? repaired : text;
+        }
+        catch (EncoderFallbackException)
+        {
+            return text;
+        }
+    }
+
     private static IReadOnlyList<TypeCatalogType> FindIdenticalTypes(IReadOnlyList<TypeCatalogType> types)
     {
         var counts = new Dictionary<TypeCatalogType, int>(TypeValuesComparer.Instance);
@@ -248,6 +471,98 @@ public sealed class TypeCatalog
         }
 
         return Array.AsReadOnly(types.Where(type => counts[type] > 1).ToArray());
+    }
+
+    private TypeCatalog CreateEdited(IReadOnlyList<TypeCatalogParameter> parameters, IReadOnlyList<TypeCatalogType> types)
+    {
+        var replacementCharacterCount = parameters.Sum(parameter =>
+                CountReplacementCharacters(parameter.Name)
+                + CountReplacementCharacters(parameter.ParameterType)
+                + CountReplacementCharacters(parameter.Units))
+            + types.Sum(type =>
+                CountReplacementCharacters(type.Name)
+                + type.Values.Sum(CountReplacementCharacters));
+
+        return new TypeCatalog(Delimiter, parameters, types, Encoding, replacementCharacterCount);
+    }
+
+    private static int CountReplacementCharacters(string text) => text.Count(character => character == '\uFFFD');
+
+    /// <summary>
+    /// Compares names naturally: digit chunks by numeric value, other chunks case-insensitively.
+    /// Names that compare equal are left in their original order by the stable LINQ sort.
+    /// </summary>
+    private sealed class NaturalNameComparer : IComparer<string>
+    {
+        internal static readonly NaturalNameComparer Instance = new();
+
+        public int Compare(string? x, string? y)
+        {
+            if (ReferenceEquals(x, y))
+            {
+                return 0;
+            }
+
+            if (x is null)
+            {
+                return -1;
+            }
+
+            if (y is null)
+            {
+                return 1;
+            }
+
+            var i = 0;
+            var j = 0;
+            while (i < x.Length && j < y.Length)
+            {
+                if (char.IsDigit(x[i]) && char.IsDigit(y[j]))
+                {
+                    var endX = ScanDigits(x, i);
+                    var endY = ScanDigits(y, j);
+                    var digitsX = x[i..endX].TrimStart('0');
+                    var digitsY = y[i..endY].TrimStart('0');
+
+                    var comparison = digitsX.Length.CompareTo(digitsY.Length);
+                    if (comparison == 0)
+                    {
+                        comparison = string.CompareOrdinal(digitsX, digitsY);
+                    }
+
+                    if (comparison != 0)
+                    {
+                        return comparison;
+                    }
+
+                    i = endX;
+                    j = endY;
+                    continue;
+                }
+
+                var characterComparison = string.Compare(x, i, y, j, 1, StringComparison.OrdinalIgnoreCase);
+                if (characterComparison != 0)
+                {
+                    return characterComparison;
+                }
+
+                i++;
+                j++;
+            }
+
+            return (x.Length - i).CompareTo(y.Length - j);
+        }
+
+        private static int ScanDigits(string text, int start)
+        {
+            var index = start;
+            while (index < text.Length && char.IsDigit(text[index]))
+            {
+                index++;
+            }
+
+            return index;
+        }
     }
 
     /// <summary>

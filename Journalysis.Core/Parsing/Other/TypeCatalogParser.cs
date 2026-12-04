@@ -61,6 +61,29 @@ public sealed class TypeCatalogParser
         return Parse(reader, encodingName);
     }
 
+    /// <summary>Parses a type catalog from a file path using an explicitly selected encoding.</summary>
+    /// <param name="path">Path to a type catalog TXT file.</param>
+    /// <param name="encoding">
+    /// One of the names in <see cref="TypeCatalog.ExpectedEncodingNames"/>, compared case-insensitively.
+    /// This is the intended fix for replacement characters caused by automatic encoding detection.
+    /// </param>
+    /// <returns>A parsed <see cref="TypeCatalog"/> instance reporting the supplied encoding.</returns>
+    /// <exception cref="ArgumentException"><paramref name="path"/> is null, empty, or whitespace.</exception>
+    /// <exception cref="ArgumentException"><paramref name="encoding"/> is not a supported encoding name.</exception>
+    /// <exception cref="InvalidDataException">
+    /// The file has no declaration line, a declaration is malformed, or a type line has no name.
+    /// </exception>
+    public TypeCatalog Parse(string path, string encoding)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+        var (name, selectedEncoding) = TypeCatalog.ResolveEncoding(encoding);
+        var bytes = File.ReadAllBytes(path);
+        using var reader = new StreamReader(
+            new MemoryStream(bytes), selectedEncoding, detectEncodingFromByteOrderMarks: false);
+        return Parse(reader, name);
+    }
+
     /// <summary>Parses type catalog text from a <see cref="TextReader"/> starting at its current position.</summary>
     /// <param name="reader">Source reader positioned at the first line to parse.</param>
     /// <returns>A parsed <see cref="TypeCatalog"/> instance.</returns>
