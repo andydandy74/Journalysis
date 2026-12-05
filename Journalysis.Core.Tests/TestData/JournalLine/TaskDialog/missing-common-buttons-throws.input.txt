@@ -1,3 +1,0 @@
-' 0:< TaskDialog "In Revit ist ein schwerwiegender Fehler aufgetreten. Der Vorgang kann nicht fortgesetzt werden. "
-'Id : TaskDialog_Fatal_Error_Occured
-'CommonBut

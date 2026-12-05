@@ -1,0 +1,6 @@
+' 0:< TaskDialog "Revit konnte 6 Referenzen nicht finden. Wie m?chten Sie vorgehen?"
+'Id : TaskDialog_Unresolved_References
+'Command Links:
+'1001 : Verkn?pfungen verwalten ?ffnen, um das Problem zu beheben
+'1002 : Ignorieren und ?ffnen des Projekts fortsetzen
+'DefaultButton : 1001 

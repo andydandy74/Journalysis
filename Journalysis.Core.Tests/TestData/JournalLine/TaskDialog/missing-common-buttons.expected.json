@@ -1,0 +1,9 @@
+{
+  "Message": "Revit konnte 6 Referenzen nicht finden. Wie m?chten Sie vorgehen?",
+  "DialogId": "TaskDialog_Unresolved_References",
+  "CommandLinks": [
+    { "Id": "1001", "Text": "Verkn?pfungen verwalten ?ffnen, um das Problem zu beheben" },
+    { "Id": "1002", "Text": "Ignorieren und ?ffnen des Projekts fortsetzen" }
+  ],
+  "DefaultButton": "1001"
+}

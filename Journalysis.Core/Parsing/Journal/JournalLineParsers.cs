@@ -348,7 +348,7 @@ internal static class JournalLineParser
             return JournalApiMessageType.RegisteringCommandEvent;
         }
 
-        if (messageText.StartsWith("Added pushbutton", StringComparison.Ordinal))
+        if (messageText.StartsWith("Added pushbutton", StringComparison.OrdinalIgnoreCase))
         {
             return JournalApiMessageType.AddedPushbutton;
         }
@@ -1682,13 +1682,6 @@ internal static class JournalLineParser
             throw new FormatException(BuildParseErrorMessage(
                 line,
                 "TaskDialog message has no closing quote."));
-        }
-
-        if (line.CommonButtons is null)
-        {
-            throw new FormatException(BuildParseErrorMessage(
-                line,
-                "TaskDialog common buttons are missing."));
         }
     }
 
