@@ -171,7 +171,15 @@ internal static class RecordedExceptionAnalyzer
                 2,
                 StringSplitOptions.None);
 
-            exception.Message = lp2[0];
+            var message = lp2[0];
+            if (message.StartsWith("(", StringComparison.Ordinal) &&
+                message.Count(character => character == '(') !=
+                message.Count(character => character == ')'))
+            {
+                message = message[1..];
+            }
+
+            exception.Message = message;
 
             if (lp2.Length > 1)
             {

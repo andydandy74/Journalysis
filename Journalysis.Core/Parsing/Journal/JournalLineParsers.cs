@@ -382,7 +382,8 @@ internal static class JournalLineParser
         if (messageText.StartsWith(
                 "An external service execution throws",
                 StringComparison.Ordinal) ||
-            messageText.StartsWith("System.", StringComparison.Ordinal))
+            messageText.StartsWith("System.", StringComparison.Ordinal) ||
+            messageText.Contains(" was thrown ", StringComparison.Ordinal))
         {
             return JournalApiMessageType.Exception;
         }
