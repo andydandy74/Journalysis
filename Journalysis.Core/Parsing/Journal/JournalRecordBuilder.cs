@@ -90,13 +90,18 @@ internal static class JournalRecordBuilder
 
         var previous = records[^1];
 
-        // Append linebreaks in API messages.
-        if (line.Length > 1 &&
-            line[1] != ' ' &&
-            previous is JournalApiMessageLine &&
-            !previous.RawText.EndsWith("}", StringComparison.Ordinal))
+        // Append linebreaks in API messages. Continuations can start with either
+        // 'text or ' text; the latter still belongs to the open message.
+        if (previous is JournalApiMessageLine &&
+            !previous.RawText.EndsWith("}", StringComparison.Ordinal) &&
+            line.Length > 2 &&
+            !line.Contains(":<", StringComparison.Ordinal))
         {
-            previous.RawText += " " + line[1..];
+            var continuationStart = line[1] == ' ' ? 2 : 1;
+            var separator = previous.RawText.EndsWith(" ", StringComparison.Ordinal)
+                ? string.Empty
+                : " ";
+            previous.RawText += separator + line[continuationStart..];
             return;
         }
 
