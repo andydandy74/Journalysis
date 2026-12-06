@@ -365,6 +365,49 @@ public sealed class JournalAddinDataLine : JournalLine
 }
 
 /// <summary>
+/// Parsed <c>ANTECEDENT:</c> diagnostic breadcrumb block.
+/// </summary>
+/// <remarks>
+/// Revit writes an ANTECEDENT header immediately before a DBG_ERROR, DBG_WARN, or
+/// DBG_INFO timestamp to capture the state, active commands, and open transactions
+/// leading up to the diagnostic. Pass 1 merges the header with its consecutive
+/// breadcrumb lines into one record; those lines are exposed through <see cref="Entries"/>.
+/// When the block is immediately followed by a debug timestamp, <see cref="DiagnosticLine"/>
+/// links to it and the timestamp links back through
+/// <see cref="JournalTimeStampLine.AntecedentLine"/>.
+/// </remarks>
+public sealed class JournalAntecedentLine : JournalLine
+{
+    /// <summary>
+    /// Initializes a parsed <see cref="JournalAntecedentLine"/> record.
+    /// </summary>
+    /// <param name="number">Original physical line number in the source file.</param>
+    /// <param name="rawText">Raw (possibly merged) journal text for this record.</param>
+    /// <param name="block">Timestamp-delimited block number this record belongs to.</param>
+    public JournalAntecedentLine(int number, string rawText, int block) : base(number, rawText, block)
+    {
+    }
+
+    /// <summary>
+    /// Gets or sets the debug timestamp immediately following this antecedent block, when linked.
+    /// </summary>
+    /// <remarks>
+    /// Linked only when the very next journal record is a timestamp carrying a DBG_ERROR,
+    /// DBG_WARN, or DBG_INFO marker; otherwise this stays <see langword="null"/>.
+    /// </remarks>
+    [JsonIgnore]
+    public JournalTimeStampLine? DiagnosticLine { get; set; }
+
+    /// <summary>
+    /// Gets the breadcrumb text lines recorded after the <c>ANTECEDENT:</c> header, in order.
+    /// </summary>
+    public List<string> Entries { get; } = [];
+
+    /// <inheritdoc/>
+    public override JournalLineKind Kind => JournalLineKind.Antecedent;
+}
+
+/// <summary>
 /// Parsed API success/error message comment (<c>API_SUCCESS</c> / <c>API_ERROR</c>).
 /// </summary>
 public sealed class JournalApiMessageLine : JournalLine
@@ -998,6 +1041,16 @@ public sealed class JournalTimeStampLine : JournalLine
     public JournalTimeStampLine(int number, string rawText, int block) : base(number, rawText, block)
     {
     }
+
+    /// <summary>
+    /// Gets or sets the antecedent block immediately preceding this timestamp, when linked.
+    /// </summary>
+    /// <remarks>
+    /// Set only when this timestamp carries a DBG_ERROR, DBG_WARN, or DBG_INFO marker and
+    /// the immediately preceding journal record is a <see cref="JournalAntecedentLine"/>.
+    /// </remarks>
+    [JsonIgnore]
+    public JournalAntecedentLine? AntecedentLine { get; set; }
 
     /// <summary>
     /// Gets or sets parsed timestamp value.

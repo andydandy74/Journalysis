@@ -110,6 +110,8 @@ public sealed class JournalParser
                 // The parse error message includes the source raw text.
                 context.ParsingErrors.Add(new JournalParsingError(record, exception.Message));
             }
+
+            context.PreviousLine = record;
         }
 
         return context;

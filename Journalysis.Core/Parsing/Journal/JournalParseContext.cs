@@ -97,6 +97,14 @@ internal sealed class JournalParseContext
     public List<JournalParsingError> ParsingErrors { get; } = new List<JournalParsingError>();
 
     /// <summary>
+    /// Gets or sets the record processed immediately before the current one in pass 2.
+    /// </summary>
+    /// <remarks>
+    /// Used to link an ANTECEDENT block to the debug timestamp that directly follows it.
+    /// </remarks>
+    public JournalLine? PreviousLine { get; set; }
+
+    /// <summary>
     /// Gets or sets the journal path recorded inside journal text.
     /// </summary>
     /// <remarks>

@@ -121,6 +121,15 @@ internal static class JournalRecordBuilder
             return;
         }
 
+        if (previous is JournalAntecedentLine)
+        {
+            // Breadcrumbs of an ANTECEDENT block start directly with an apostrophe
+            // (for example 'onCommand ...). Keep them with their header so the whole
+            // block stays one logical record.
+            previous.RawText += "\n" + line[1..];
+            return;
+        }
+
         if (line.StartsWith("' ", StringComparison.Ordinal) &&
             previous is JournalCommentLine &&
             !line.Contains(":<", StringComparison.Ordinal))
@@ -395,6 +404,12 @@ internal static class JournalRecordBuilder
         if (line.Contains(":< TaskDialog \"", StringComparison.Ordinal))
         {
             records.Add(new JournalTaskDialogLine(state.PhysicalLineNumber, line, state.CurrentBlock));
+            return true;
+        }
+
+        if (line.Contains(":< ANTECEDENT:", StringComparison.Ordinal))
+        {
+            records.Add(new JournalAntecedentLine(state.PhysicalLineNumber, line, state.CurrentBlock));
             return true;
         }
 

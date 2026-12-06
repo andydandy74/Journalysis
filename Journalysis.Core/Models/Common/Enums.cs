@@ -331,6 +331,13 @@ public enum JournalLineKind
     AddinData,
 
     /// <summary>
+    /// Diagnostic breadcrumb block (<c>ANTECEDENT:</c>) recorded immediately before a
+    /// DBG_ERROR, DBG_WARN, or DBG_INFO timestamp, capturing the state, active commands,
+    /// and open transactions leading up to the diagnostic.
+    /// </summary>
+    Antecedent,
+
+    /// <summary>
     /// API success/error message comment (API_SUCCESS / API_ERROR),
     /// including add-in registration, startup, and exception-related messages.
     /// Message categories are documented by <see cref="JournalApiMessageType"/>.

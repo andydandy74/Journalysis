@@ -45,6 +45,10 @@ internal static class JournalLineParser
                 ParseAddinData(addinData);
                 break;
 
+            case JournalAntecedentLine antecedent:
+                ParseAntecedent(antecedent);
+                break;
+
             case JournalApiMessageLine apiMessage:
                 ParseApiMessage(apiMessage);
                 break;
@@ -102,7 +106,7 @@ internal static class JournalLineParser
                 break;
 
             case JournalTimeStampLine timeStamp:
-                ParseTimeStamp(timeStamp);
+                ParseTimeStamp(timeStamp, context);
                 break;
 
             case JournalUiEventLine uiEvent:
@@ -229,6 +233,29 @@ internal static class JournalLineParser
                     line,
                     $"Cannot parse add-in data at physical line {line.Number}: " +
                     "the add-in ID is missing or empty."));
+        }
+    }
+
+    /// <summary>
+    /// Extracts breadcrumb lines from a merged <c>ANTECEDENT:</c> block.
+    /// </summary>
+    /// <param name="line">Antecedent record to populate.</param>
+    /// <remarks>
+    /// The first merged segment is the header and is deliberately skipped. Empty
+    /// segments are ignored; each remaining segment becomes one entry.
+    /// </remarks>
+    private static void ParseAntecedent(JournalAntecedentLine line)
+    {
+        var segments = line.RawText.Split('\n', StringSplitOptions.None);
+
+        for (var index = 1; index < segments.Length; index++)
+        {
+            var entry = segments[index].Trim();
+
+            if (entry.Length > 0)
+            {
+                line.Entries.Add(entry);
+            }
         }
     }
 
@@ -1840,10 +1867,11 @@ internal static class JournalLineParser
     /// Extracts timestamp marker, datetime, description, and debug category.
     /// </summary>
     /// <param name="line">Timestamp record.</param>
+    /// <param name="context">Shared parse context used to link an adjacent antecedent block.</param>
     /// <exception cref="FormatException">
     /// Prefix is incomplete or datetime cannot be parsed.
     /// </exception>
-    private static void ParseTimeStamp(JournalTimeStampLine line)
+    private static void ParseTimeStamp(JournalTimeStampLine line, JournalParseContext context)
     {
         var rawText = line.RawText;
 
@@ -1974,6 +2002,15 @@ internal static class JournalLineParser
         line.Description = description.Length == 0
             ? null
             : description;
+
+        // An ANTECEDENT block links only to the immediately following debug timestamp.
+        // Any other record in between leaves both links unset.
+        if (line.DebugInfoType is not null &&
+            context.PreviousLine is JournalAntecedentLine antecedent)
+        {
+            antecedent.DiagnosticLine = line;
+            line.AntecedentLine = antecedent;
+        }
     }
 
     /// <summary>
