@@ -130,6 +130,46 @@ internal static class JournalRecordBuilder
             return;
         }
 
+        // An unclosed graphics block must not swallow the following OS section.
+        if (state.RevitGraphicsInformationStarted &&
+            line.Contains(":< OPERATING SYSTEM INFORMATION:", StringComparison.Ordinal))
+        {
+            state.RevitGraphicsInformationStarted = false;
+            state.RevitGraphicsInformationProcessed = true;
+        }
+
+        if (state.RevitGraphicsInformationStarted)
+        {
+            if (line.Contains(":< Revit Graphics Information", StringComparison.Ordinal))
+            {
+                state.RevitGraphicsInformationStarted = false;
+                state.RevitGraphicsInformationProcessed = true;
+                records.Add(new JournalCommentLine(state.PhysicalLineNumber, line, state.CurrentBlock));
+                return;
+            }
+
+            if (HasGraphicsInformationPayload(line))
+            {
+                records.Add(new JournalSystemInformationLine(
+                    state.PhysicalLineNumber,
+                    line,
+                    state.CurrentBlock,
+                    JournalSystemInformationType.RevitGraphicsInformation));
+                return;
+            }
+
+            records.Add(new JournalCommentLine(state.PhysicalLineNumber, line, state.CurrentBlock));
+            return;
+        }
+
+        if (!state.RevitGraphicsInformationProcessed &&
+            line.Contains(":< Revit Graphics Information", StringComparison.Ordinal))
+        {
+            state.RevitGraphicsInformationStarted = true;
+            records.Add(new JournalCommentLine(state.PhysicalLineNumber, line, state.CurrentBlock));
+            return;
+        }
+
         if (line.StartsWith("' ", StringComparison.Ordinal) &&
             previous is JournalCommentLine &&
             !line.Contains(":<", StringComparison.Ordinal))
@@ -207,6 +247,43 @@ internal static class JournalRecordBuilder
         }
 
         records.Add(new JournalCommentLine(state.PhysicalLineNumber, line, state.CurrentBlock));
+    }
+
+    /// <summary>
+    /// Strips the leading apostrophe and journal counter prefix from a
+    /// Revit Graphics Information record.
+    /// </summary>
+    /// <param name="rawText">Raw record text.</param>
+    /// <returns>Trimmed key/value payload.</returns>
+    internal static string GetGraphicsInformationPayload(string rawText)
+    {
+        var text = rawText.Length > 0 && rawText[0] == '\''
+            ? rawText[1..]
+            : rawText;
+
+        var markerIndex = text.IndexOf(":<", StringComparison.Ordinal);
+
+        if (markerIndex > 0 &&
+            text[..markerIndex].All(c => char.IsWhiteSpace(c) || char.IsDigit(c)))
+        {
+            text = text[(markerIndex + 2)..];
+        }
+
+        return text.Trim();
+    }
+
+    /// <summary>
+    /// Determines whether a comment-like line carries a graphics-information key/value payload.
+    /// </summary>
+    /// <param name="line">Normalized input line.</param>
+    private static bool HasGraphicsInformationPayload(string line)
+    {
+        var payload = GetGraphicsInformationPayload(line);
+        var separatorIndex = payload.IndexOf(':');
+
+        return separatorIndex > 0 &&
+               payload[..separatorIndex].Any(char.IsLetter) &&
+               (separatorIndex + 1 >= payload.Length || payload[separatorIndex + 1] != '<');
     }
 
     /// <summary>
@@ -526,6 +603,16 @@ internal sealed class JournalRecordBuilderState
     /// Gets or sets whether parser has entered system-information comment sections.
     /// </summary>
     public bool SystemInformationStarted { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether parser is inside a Revit Graphics Information section.
+    /// </summary>
+    public bool RevitGraphicsInformationStarted { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether the first Revit Graphics Information block has been processed.
+    /// </summary>
+    public bool RevitGraphicsInformationProcessed { get; set; }
 }
 
 /// <summary>

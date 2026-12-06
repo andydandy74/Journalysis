@@ -604,6 +604,8 @@ public enum JournalMouseEventType
 /// <remarks>
 /// System-information sections are introduced by comments such as
 /// "OPERATING SYSTEM INFORMATION:" and contain key/value hardware or environment data.
+/// Revit Graphics Information sections are introduced by "Revit Graphics Information"
+/// comments and use either a colon or a space-colon-space separator.
 /// Printer, PrinterConfiguration, and VideoController sections may describe multiple
 /// devices; those records are numbered consecutively within the section.
 /// </remarks>
@@ -637,7 +639,13 @@ public enum JournalSystemInformationType
     /// <summary>
     /// Video-controller information section.
     /// </summary>
-    VideoController
+    VideoController,
+
+    /// <summary>
+    /// Revit Graphics Information section: graphics mode, hardware/overlay usage,
+    /// video-card certification, and driver details.
+    /// </summary>
+    RevitGraphicsInformation
 }
 
 /// <summary>

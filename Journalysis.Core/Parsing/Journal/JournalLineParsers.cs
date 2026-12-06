@@ -102,7 +102,16 @@ internal static class JournalLineParser
                 break;
 
             case JournalSystemInformationLine systemInformation:
-                ParseSystemInformation(systemInformation, context);
+                if (systemInformation.SystemInformationType ==
+                    JournalSystemInformationType.RevitGraphicsInformation)
+                {
+                    ParseGraphicsInformation(systemInformation);
+                }
+                else
+                {
+                    ParseSystemInformation(systemInformation, context);
+                }
+
                 break;
 
             case JournalTaskDialogLine taskDialog:
@@ -1734,6 +1743,27 @@ internal static class JournalLineParser
         }
 
         line.ItemNumber = context.SystemInformationItemNumber;
+    }
+
+    /// <summary>
+    /// Extracts key/value fields from a Revit Graphics Information record.
+    /// </summary>
+    /// <param name="line">System-information record.</param>
+    private static void ParseGraphicsInformation(JournalSystemInformationLine line)
+    {
+        var payload = JournalRecordBuilder.GetGraphicsInformationPayload(line.RawText);
+        var separatorIndex = payload.IndexOf(':');
+
+        if (separatorIndex < 0)
+        {
+            line.Key = payload.Length == 0 ? null : payload;
+            line.Value = null;
+            return;
+        }
+
+        line.Key = payload[..separatorIndex].Trim();
+        var value = payload[(separatorIndex + 1)..].Trim();
+        line.Value = value.Length == 0 ? null : value;
     }
 
     /// <summary>

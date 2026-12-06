@@ -955,6 +955,17 @@ public sealed class JournalMouseEventLine : JournalLine
 /// identifies the beginning of a new printer-configuration entry.
 /// </description>
 /// </item>
+/// <item>
+/// <term><see cref="JournalSystemInformationType.RevitGraphicsInformation"/></term>
+/// <description>
+/// <c>Current Mode</c>, <c>Use Hardware</c>, <c>Use Overlays</c>,
+/// <c>OGS Device Memory Size</c>, <c>DX Device</c>,
+/// <c>Current driver version</c>, <c>Certified driver(s)</c>, and
+/// <c>VIDEO CARD ENVIRONMENT</c>. Keys use either a colon or a
+/// space-colon-space separator; an empty value is represented by
+/// <see langword="null"/>. This section is not split into numbered items.
+/// </description>
+/// </item>
 /// </list>
 ///
 /// Each physical key/value line is represented by a separate
