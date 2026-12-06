@@ -366,6 +366,12 @@ internal static class JournalRecordBuilder
             return true;
         }
 
+        if (line.Contains("!BIG_GAP", StringComparison.Ordinal))
+        {
+            records.Add(new JournalBigGapLine(state.PhysicalLineNumber, line, state.CurrentBlock));
+            return true;
+        }
+
         if (line.Contains(":: Delta VM: ", StringComparison.Ordinal) ||
             line.StartsWith("' 0:< Initial VM: ", StringComparison.Ordinal))
         {

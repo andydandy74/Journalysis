@@ -351,6 +351,13 @@ public enum JournalLineKind
     BasicFileInfo,
 
     /// <summary>
+    /// BIG_GAP comment marker reporting an unusually long delay between consecutive
+    /// recorded actions, with the delay in seconds, a severity level, and the action
+    /// Revit was waiting on.
+    /// </summary>
+    BigGap,
+
+    /// <summary>
     /// Built-in Revit command playback entry (Jrn.Command), including command context,
     /// description, and command ID.
     /// Only built-in command IDs are recorded here; add-in commands appear as UiEvent.

@@ -503,6 +503,47 @@ public sealed class JournalBasicFileInfoLine : JournalLine
 }
 
 /// <summary>
+/// Parsed BIG_GAP comment marker flagging an unusually long delay between
+/// consecutive recorded actions.
+/// </summary>
+/// <remarks>
+/// Revit writes these markers when a process, command, or background operation
+/// pauses long enough to be noticeable. The leading number is the elapsed time
+/// in seconds, the number before the exclamation marker is the severity level,
+/// and the trailing text names the action Revit was waiting on.
+/// </remarks>
+public sealed class JournalBigGapLine : JournalLine
+{
+    /// <summary>
+    /// Initializes a parsed <see cref="JournalBigGapLine"/> record.
+    /// </summary>
+    /// <param name="number">Original physical line number in the source file.</param>
+    /// <param name="rawText">Raw (possibly merged) journal text for this record.</param>
+    /// <param name="block">Timestamp-delimited block number this record belongs to.</param>
+    public JournalBigGapLine(int number, string rawText, int block) : base(number, rawText, block)
+    {
+    }
+
+    /// <summary>
+    /// Gets or sets the name of the action Revit was waiting on when the delay occurred.
+    /// </summary>
+    public string? Action { get; set; }
+
+    /// <summary>
+    /// Gets or sets the recorded delay in seconds.
+    /// </summary>
+    public double DurationSeconds { get; set; }
+
+    /// <inheritdoc/>
+    public override JournalLineKind Kind => JournalLineKind.BigGap;
+
+    /// <summary>
+    /// Gets or sets the severity level Revit printed before the BIG_GAP marker.
+    /// </summary>
+    public int SeverityLevel { get; set; }
+}
+
+/// <summary>
 /// Parsed <c>Jrn.Command</c> record for built-in Revit commands.
 /// </summary>
 public sealed class JournalCommandLine : JournalLine

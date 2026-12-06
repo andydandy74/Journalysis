@@ -57,6 +57,10 @@ internal static class JournalLineParser
                 ParseBasicFileInfo(basicFileInfo);
                 break;
 
+            case JournalBigGapLine bigGap:
+                ParseBigGap(bigGap);
+                break;
+
             case JournalCommandLine command:
                 ParseCommand(command);
                 break;
@@ -580,6 +584,110 @@ internal static class JournalLineParser
         }
 
         return dictionary;
+    }
+
+    /// <summary>
+    /// Extracts the delay, severity level, and waited-on action from a BIG_GAP record.
+    /// </summary>
+    /// <param name="line">BIG_GAP record.</param>
+    /// <exception cref="FormatException">
+    /// The delay, severity level, or BIG_GAP marker cannot be parsed.
+    /// </exception>
+    private static void ParseBigGap(JournalBigGapLine line)
+    {
+        const string marker = "BIG_GAP";
+
+        var rawText = line.RawText;
+        var markerIndex = rawText.IndexOf(marker, StringComparison.Ordinal);
+
+        if (markerIndex < 0)
+        {
+            throw new FormatException(
+                BuildParseErrorMessage(
+                    line,
+                    $"Cannot parse BIG_GAP at physical line {line.Number}: " +
+                    "the BIG_GAP marker is missing."));
+        }
+
+        var prefix = rawText[..markerIndex];
+        var start = 0;
+
+        while (start < prefix.Length &&
+               (prefix[start] == '\'' || char.IsWhiteSpace(prefix[start])))
+        {
+            start++;
+        }
+
+        var durationEnd = start;
+        while (durationEnd < prefix.Length &&
+               (char.IsDigit(prefix[durationEnd]) || prefix[durationEnd] == '.'))
+        {
+            durationEnd++;
+        }
+
+        if (durationEnd == start ||
+            !double.TryParse(
+                prefix[start..durationEnd],
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out var durationSeconds))
+        {
+            throw new FormatException(
+                BuildParseErrorMessage(
+                    line,
+                    $"Cannot parse BIG_GAP at physical line {line.Number}: " +
+                    "the delay in seconds is missing or invalid."));
+        }
+
+        line.DurationSeconds = durationSeconds;
+
+        var exclamationEnd = durationEnd;
+        while (exclamationEnd < prefix.Length && prefix[exclamationEnd] == '!')
+        {
+            exclamationEnd++;
+        }
+
+        if (exclamationEnd == durationEnd)
+        {
+            throw new FormatException(
+                BuildParseErrorMessage(
+                    line,
+                    $"Cannot parse BIG_GAP at physical line {line.Number}: " +
+                    "the exclamation marker after the delay is missing."));
+        }
+
+        var severityStart = exclamationEnd;
+        while (severityStart < prefix.Length && char.IsWhiteSpace(prefix[severityStart]))
+        {
+            severityStart++;
+        }
+
+        var severityEnd = severityStart;
+        while (severityEnd < prefix.Length && char.IsDigit(prefix[severityEnd]))
+        {
+            severityEnd++;
+        }
+
+        if (severityEnd == severityStart ||
+            severityEnd >= prefix.Length ||
+            prefix[severityEnd] != ':' ||
+            !int.TryParse(
+                prefix[severityStart..severityEnd],
+                NumberStyles.Integer,
+                CultureInfo.InvariantCulture,
+                out var severityLevel))
+        {
+            throw new FormatException(
+                BuildParseErrorMessage(
+                    line,
+                    $"Cannot parse BIG_GAP at physical line {line.Number}: " +
+                    "the severity level is missing or invalid."));
+        }
+
+        line.SeverityLevel = severityLevel;
+
+        var action = rawText[(markerIndex + marker.Length)..].Trim();
+        line.Action = action.Length == 0 ? null : action;
     }
 
     /// <summary>
