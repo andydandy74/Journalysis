@@ -1,0 +1,10 @@
+{
+  "RawText": "' 0:< TaskDialog \"Dieses signierte Zusatzmodul wurde gefunden. Was möchten Sie tun?\" Id : TaskDialog_Security_Signed_File_Not_In_Trusted_Folder Custom Buttons: 1001 : Immer laden 1002 : Nicht laden DefaultButton : 1002",
+  "Message": "Dieses signierte Zusatzmodul wurde gefunden. Was möchten Sie tun?",
+  "DialogId": "TaskDialog_Security_Signed_File_Not_In_Trusted_Folder",
+  "CustomButtons": [
+    { "Id": "1001", "Text": "Immer laden" },
+    { "Id": "1002", "Text": "Nicht laden" }
+  ],
+  "DefaultButton": "1002"
+}

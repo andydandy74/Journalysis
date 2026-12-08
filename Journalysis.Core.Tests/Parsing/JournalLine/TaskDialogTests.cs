@@ -82,6 +82,19 @@ public sealed class TaskDialogTests
 
             Assert.Equal(expectedLinks, taskDialog.CommandLinks);
         }
+
+        if (root.TryGetProperty("CustomButtons", out var customButtonsElement))
+        {
+            var expectedCustomButtons = new List<JournalTaskDialogCustomButton>();
+            foreach (var button in customButtonsElement.EnumerateArray())
+            {
+                expectedCustomButtons.Add(new JournalTaskDialogCustomButton(
+                    button.GetProperty("Id").GetString()!,
+                    button.GetProperty("Text").GetString()!));
+            }
+
+            Assert.Equal(expectedCustomButtons, taskDialog.CustomButtons);
+        }
     }
 
     private static void AssertStringProperty(

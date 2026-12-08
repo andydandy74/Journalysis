@@ -1043,6 +1043,11 @@ public sealed class JournalTaskDialogLine : JournalLine
     public IReadOnlyList<JournalTaskDialogCommandLink>? CommandLinks { get; set; }
 
     /// <summary>
+    /// Gets or sets the custom buttons listed after Custom Buttons:, when present.
+    /// </summary>
+    public IReadOnlyList<JournalTaskDialogCustomButton>? CustomButtons { get; set; }
+
+    /// <summary>
     /// Gets or sets the default button value from the DefaultButton line, either
     /// a command-link id or a standard button name, when present.
     /// </summary>
@@ -1078,6 +1083,13 @@ public sealed class JournalTaskDialogLine : JournalLine
 /// <param name="Id">Recorded button id, for example 1001.</param>
 /// <param name="Text">Recorded button label text.</param>
 public sealed record JournalTaskDialogCommandLink(string Id, string Text);
+
+/// <summary>
+/// A custom button listed under Custom Buttons: with its recorded id and label text.
+/// </summary>
+/// <param name="Id">Recorded button id, for example 1001.</param>
+/// <param name="Text">Recorded button label text.</param>
+public sealed record JournalTaskDialogCustomButton(string Id, string Text);
 
 /// <summary>
 /// Parsed timestamp record that begins a new logical block.

@@ -1,0 +1,1 @@
+Jrn.Command "AutoCam"  , " , ID_VIEWCUBE_TRANSACTION"

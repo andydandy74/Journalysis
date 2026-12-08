@@ -412,6 +412,16 @@ internal static class JournalLineParser
             return JournalApiMessageType.UnregisteringCommandEvent;
         }
 
+        if (messageText.StartsWith(
+                "API queue command ",
+                StringComparison.Ordinal) &&
+            messageText.Contains(
+                " cannot be invoked in this context.",
+                StringComparison.Ordinal))
+        {
+            return JournalApiMessageType.CommandNotInvokable;
+        }
+
         if (messageText.Contains(
             "Assembly version conflict",
             StringComparison.Ordinal))
@@ -756,11 +766,19 @@ internal static class JournalLineParser
         var payloadParts = commandParts[1]
             .Split(" , ", StringSplitOptions.None);
 
+        // An empty description yields two adjacent delimiters, so the command
+        // id is the next segment rather than the second payload part.
+        var hasEmptyDescription = payloadParts.Length == 1 &&
+            payloadParts[0].Length == 0 &&
+            commandParts.Length > 2;
+
         // The split delimiter consumes the opening quote of the description,
         // so payloadParts[0] starts directly with the description text.
-        line.CommandDescription = payloadParts[0];
+        line.CommandDescription = hasEmptyDescription
+            ? null
+            : payloadParts[0];
 
-        if (payloadParts.Length <= 1)
+        if (!hasEmptyDescription && payloadParts.Length <= 1)
         {
             throw new FormatException(
                 BuildParseErrorMessage(
@@ -772,7 +790,9 @@ internal static class JournalLineParser
         // The split delimiter consumes the opening quote of the command ID and
         // may leave trailing whitespace at the end of the line. Trim both so the
         // ID is extracted from the quoted token reliably.
-        var rawCommandId = payloadParts[1].Trim();
+        var rawCommandId = hasEmptyDescription
+            ? commandParts[2].Trim()
+            : payloadParts[1].Trim();
 
         if (!rawCommandId.EndsWith("\"", StringComparison.Ordinal))
         {
@@ -812,8 +832,10 @@ internal static class JournalLineParser
         return value switch
         {
             "AccelKey" => JournalCommandType.AccelKey,
+            "AutoCam" => JournalCommandType.AutoCam,
             "Internal" => JournalCommandType.Internal,
             "KeyboardShortcut" => JournalCommandType.KeyboardShortcut,
+            "NavigationBar" => JournalCommandType.NavigationBar,
             "ProjectBrowser" => JournalCommandType.ProjectBrowser,
             "PrintPreviewUI" => JournalCommandType.PrintPreviewUi,
             "RepeatLastCommand" => JournalCommandType.RepeatLastCommand,
@@ -821,6 +843,7 @@ internal static class JournalLineParser
             "StartupPage" => JournalCommandType.StartupPage,
             "StatusBar" => JournalCommandType.StatusBar,
             "SystemMenu" => JournalCommandType.SystemMenu,
+            "ViewCube" => JournalCommandType.ViewCube,
             _ => JournalCommandType.Unknown
         };
     }
@@ -1795,7 +1818,8 @@ internal static class JournalLineParser
             "Id : ",
             "CommonButtons : ",
             "Command Links:",
-            "DefaultButton : "
+            "DefaultButton : ",
+            "Custom Buttons: "
         };
 
         var dialogId = GetTaskDialogSection(rawText, markers, 0);
@@ -1834,13 +1858,23 @@ internal static class JournalLineParser
         var commandLinks = GetTaskDialogSection(rawText, markers, 2);
         if (commandLinks.Length > 0)
         {
-            line.CommandLinks = ParseTaskDialogCommandLinks(commandLinks, line);
+            line.CommandLinks = ParseTaskDialogNumberedButtons(
+                commandLinks, line, "command link",
+                (id, text) => new JournalTaskDialogCommandLink(id, text));
         }
 
         var defaultButton = GetTaskDialogSection(rawText, markers, 3);
         if (defaultButton.Length > 0)
         {
             line.DefaultButton = defaultButton;
+        }
+
+        var customButtons = GetTaskDialogSection(rawText, markers, 4);
+        if (customButtons.Length > 0)
+        {
+            line.CustomButtons = ParseTaskDialogNumberedButtons(
+                customButtons, line, "custom button",
+                (id, text) => new JournalTaskDialogCustomButton(id, text));
         }
 
         if (line.Message is null)
@@ -1852,13 +1886,16 @@ internal static class JournalLineParser
     }
 
     /// <summary>
-    /// Parses the Command Links section, throwing when a link id is missing or truncated.
+    /// Parses a TaskDialog section of numbered id/label buttons, throwing when
+    /// an id is missing or truncated.
     /// </summary>
-    private static IReadOnlyList<JournalTaskDialogCommandLink> ParseTaskDialogCommandLinks(
+    private static IReadOnlyList<TButton> ParseTaskDialogNumberedButtons<TButton>(
         string section,
-        JournalTaskDialogLine line)
+        JournalTaskDialogLine line,
+        string buttonKind,
+        Func<string, string, TButton> createButton)
     {
-        var links = new List<JournalTaskDialogCommandLink>();
+        var buttons = new List<TButton>();
         var position = 0;
 
         while (true)
@@ -1883,7 +1920,7 @@ internal static class JournalLineParser
             {
                 throw new FormatException(BuildParseErrorMessage(
                     line,
-                    "TaskDialog command link id is missing."));
+                    $"TaskDialog {buttonKind} id is missing."));
             }
 
             var id = section[idStart..position];
@@ -1897,7 +1934,7 @@ internal static class JournalLineParser
             {
                 throw new FormatException(BuildParseErrorMessage(
                     line,
-                    $"TaskDialog command link id '{id}' is incomplete."));
+                    $"TaskDialog {buttonKind} id '{id}' is incomplete."));
             }
 
             position++;
@@ -1919,16 +1956,14 @@ internal static class JournalLineParser
 
                 throw new FormatException(BuildParseErrorMessage(
                     line,
-                    "TaskDialog command link id is truncated."));
+                    $"TaskDialog {buttonKind} id is truncated."));
             }
 
-            links.Add(new JournalTaskDialogCommandLink(
-                id,
-                section[labelStart..nextId].Trim()));
+            buttons.Add(createButton(id, section[labelStart..nextId].Trim()));
             position = nextId;
         }
 
-        return links;
+        return buttons;
     }
 
     /// <summary>

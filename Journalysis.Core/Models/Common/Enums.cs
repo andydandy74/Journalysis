@@ -140,7 +140,14 @@ public enum JournalApiMessageType
     /// <summary>
     /// Message indicating event unregistration.
     /// </summary>
-    UnregisteringEvent
+    UnregisteringEvent,
+
+    /// <summary>
+    /// Message reporting that an API queue command could not be invoked in the
+    /// current context, for example
+    /// "API queue command &lt;id&gt; cannot be invoked in this context."
+    /// </summary>
+    CommandNotInvokable
 }
 
 /// <summary>
@@ -211,7 +218,28 @@ public enum JournalCommandType
     /// <summary>
     /// Command started by repeating the most recently used command.
     /// </summary>
-    RepeatLastCommand
+    RepeatLastCommand,
+
+    /// <summary>
+    /// Command started from AutoCam, Revit's internal camera and view-transition
+    /// engine. Covers animated camera movements, view interpolation and orientation
+    /// updates produced by orbit, pan, zoom, or clicking a ViewCube face or corner.
+    /// </summary>
+    AutoCam,
+
+    /// <summary>
+    /// Command started from the ViewCube, the clickable, draggable 3D orientation
+    /// widget on the canvas. Includes clicking a cube face such as Front, Top, or
+    /// Right, clicking Home, and dragging to orbit a 3D view.
+    /// </summary>
+    ViewCube,
+
+    /// <summary>
+    /// Command started from the Navigation Bar, the floating toolbar beside the
+    /// canvas that hosts SteeringWheels, Pan, Zoom, Orbit, and 3Dconnexion controls.
+    /// Records button clicks and tool activations from that bar.
+    /// </summary>
+    NavigationBar
 }
 
 /// <summary>
