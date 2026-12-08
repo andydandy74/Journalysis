@@ -716,8 +716,9 @@ internal static class JournalLineParser
     private static void ParseCommand(JournalCommandLine line)
     {
         // Replace double spaces with single spaces and split by the delimiter.
-        var commandParts = line.RawText
-            .Replace("  ", " ", StringComparison.Ordinal)
+        var normalizedText = line.RawText
+            .Replace("  ", " ", StringComparison.Ordinal);
+        var commandParts = normalizedText
             .Split("\" , \"", StringSplitOptions.None);
 
         if (commandParts.Length == 0)
@@ -763,14 +764,14 @@ internal static class JournalLineParser
                     "the command description and command ID are missing."));
         }
 
+        const string payloadDelimiter = "\" , ";
+        const string emptyDescriptionMarker = "\" , \" , ";
+        var hasEmptyDescription = normalizedText.Contains(
+            emptyDescriptionMarker,
+            StringComparison.Ordinal);
+
         var payloadParts = commandParts[1]
             .Split(" , ", StringSplitOptions.None);
-
-        // An empty description yields two adjacent delimiters, so the command
-        // id is the next segment rather than the second payload part.
-        var hasEmptyDescription = payloadParts.Length == 1 &&
-            payloadParts[0].Length == 0 &&
-            commandParts.Length > 2;
 
         // The split delimiter consumes the opening quote of the description,
         // so payloadParts[0] starts directly with the description text.
@@ -791,7 +792,9 @@ internal static class JournalLineParser
         // may leave trailing whitespace at the end of the line. Trim both so the
         // ID is extracted from the quoted token reliably.
         var rawCommandId = hasEmptyDescription
-            ? commandParts[2].Trim()
+            ? normalizedText[
+                (normalizedText.LastIndexOf(payloadDelimiter, StringComparison.Ordinal) +
+                 payloadDelimiter.Length)..].Trim()
             : payloadParts[1].Trim();
 
         if (!rawCommandId.EndsWith("\"", StringComparison.Ordinal))
