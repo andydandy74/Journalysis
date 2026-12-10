@@ -112,6 +112,7 @@ public sealed class WorksharingLogParser
 
         var log = new WorksharingLog(version, sessions, parsingErrors);
         log.ProcessingTime = Stopwatch.GetElapsedTime(processingStarted);
+        log.LineCount = lineNumber;
 
         foreach (var session in sessions)
         {
