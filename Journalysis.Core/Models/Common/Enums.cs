@@ -1153,3 +1153,24 @@ public enum WorksharingLogMetadataKey
     /// <summary>Username of the Revit session.</summary>
     User
 }
+
+/// <summary>
+/// Identifies the file type a <see cref="WorksharingLog"/> was parsed from.
+/// </summary>
+/// <remarks>
+/// <c>Slog</c> and <c>SlogBak</c> come from a case-insensitive suffix check on the
+/// file path: <c>.slog.bak</c> is checked before <c>.slog</c>. Any other path, and
+/// text parsed from a TextReader, yields <c>Unknown</c>. The extension affects only
+/// this classification, not how the log text is parsed.
+/// </remarks>
+public enum WorksharingLogFileType
+{
+    /// <summary>The source was not a recognized worksharing log file, or was parsed from a TextReader.</summary>
+    Unknown = 0,
+
+    /// <summary>The source path ended with .slog.</summary>
+    Slog,
+
+    /// <summary>The source path ended with .slog.bak, a rotated worksharing log.</summary>
+    SlogBak
+}

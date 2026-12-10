@@ -6,7 +6,7 @@ using Journalysis.Core.Analysis;
 namespace Journalysis.Core.Models;
 
 /// <summary>
-/// Represents a parsed Revit worksharing log (<c>.slog</c> file).
+/// Represents a parsed Revit worksharing log (<c>.slog</c> or rotated <c>.slog.bak</c> file).
 /// </summary>
 /// <remarks>
 /// The constructor snapshots the provided session collection. Session order is preserved as parsed.
@@ -83,6 +83,15 @@ public sealed class WorksharingLog
     /// </summary>
     public bool HasParsingErrors =>
         _hasParsingErrors ??= ParsingErrors.Count > 0;
+
+    /// <summary>
+    /// Gets the file type the log was parsed from.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="WorksharingLogFileType.Unknown"/> for inline text or a path without
+    /// a recognized worksharing log extension. Assigned by the parser.
+    /// </remarks>
+    public WorksharingLogFileType FileType { get; internal set; }
 
     /// <summary>
     /// Gets recoverable parsing errors in encounter order.

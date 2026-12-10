@@ -9,7 +9,7 @@ using Journalysis.Core.Models;
 namespace Journalysis.Core.Parsing;
 
 /// <summary>
-/// Parses Revit worksharing log (<c>.slog</c>) text into a <see cref="WorksharingLog"/>.
+/// Parses Revit worksharing log (<c>.slog</c> and rotated <c>.slog.bak</c>) text into a <see cref="WorksharingLog"/>.
 /// </summary>
 /// <remarks>
 /// A worksharing log consists of:
@@ -32,11 +32,14 @@ public sealed class WorksharingLogParser
     /// <summary>
     /// Parses a worksharing log from a file path.
     /// </summary>
-    /// <param name="path">Path to a worksharing log file.</param>
+    /// <param name="path">Path to a worksharing log file (<c>.slog</c> or rotated <c>.slog.bak</c>).</param>
     /// <returns>A parsed <see cref="WorksharingLog"/> instance.</returns>
     /// <remarks>
     /// Revit writes worksharing logs as UTF-16 LE. A byte order mark, when present,
-    /// takes precedence. This overload owns and disposes the created file reader.
+    /// takes precedence. Rotated <c>.slog.bak</c> files use the same format; the
+    /// extension only determines <see cref="WorksharingLog.FileType"/>, not how the
+    /// text is parsed.
+    /// This overload owns and disposes the created file reader.
     /// </remarks>
     /// <exception cref="ArgumentException"><paramref name="path"/> is null, empty, or whitespace.</exception>
     public WorksharingLog Parse(string path)
@@ -44,7 +47,9 @@ public sealed class WorksharingLogParser
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
         using var reader = new StreamReader(path, Encoding.Unicode, detectEncodingFromByteOrderMarks: true);
-        return Parse(reader);
+        var log = Parse(reader);
+        log.FileType = GetFileType(path);
+        return log;
     }
 
     /// <summary>
@@ -54,6 +59,7 @@ public sealed class WorksharingLogParser
     /// <returns>A parsed <see cref="WorksharingLog"/> instance.</returns>
     /// <remarks>
     /// The caller owns the reader. This method does not dispose or rewind it.
+    /// Logs parsed from a reader get <see cref="WorksharingLogFileType.Unknown"/>.
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="reader"/> is <see langword="null"/>.</exception>
     public WorksharingLog Parse(TextReader reader)
@@ -276,4 +282,16 @@ public sealed class WorksharingLogParser
     }
 
     private static string Unquote(string value) => value.Replace("\"", string.Empty, StringComparison.Ordinal);
+
+    private static WorksharingLogFileType GetFileType(string path)
+    {
+        if (path.EndsWith(".slog.bak", StringComparison.OrdinalIgnoreCase))
+        {
+            return WorksharingLogFileType.SlogBak;
+        }
+
+        return path.EndsWith(".slog", StringComparison.OrdinalIgnoreCase)
+            ? WorksharingLogFileType.Slog
+            : WorksharingLogFileType.Unknown;
+    }
 }
