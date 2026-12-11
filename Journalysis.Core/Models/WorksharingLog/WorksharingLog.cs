@@ -232,7 +232,7 @@ public sealed class WorksharingLog
         {
             if (!_firstSessionStartInitialized)
             {
-                var starts = Sessions.Select(x => x.Start).Where(x => x.HasValue).Select(x => x.Value).ToArray();
+                var starts = Sessions.Select(x => x.Start).OfType<DateTime>().ToArray();
                 _firstSessionStart = starts.Length == 0 ? null : starts.Min();
                 _firstSessionStartInitialized = true;
             }
@@ -258,7 +258,7 @@ public sealed class WorksharingLog
         {
             if (!_lastSessionEndInitialized)
             {
-                var ends = Sessions.Select(x => x.End).Where(x => x.HasValue).Select(x => x.Value).ToArray();
+                var ends = Sessions.Select(x => x.End).OfType<DateTime>().ToArray();
                 _lastSessionEnd = ends.Length == 0 ? null : ends.Max();
                 _lastSessionEndInitialized = true;
             }

@@ -22,6 +22,7 @@ internal static class SyncEventOverlapAnalyzer
     /// Touching endpoints count as overlaps. Operations without an end marker are excluded.
     /// Aborted operations with end markers and pairs from the same session are included.
     /// Results are individual pairs, not merged groups of overlapping operations.
+    /// Each detected pair is also assigned to both participating <see cref="SyncEvent"/> instances.
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="log"/> is <see langword="null"/>.</exception>
     internal static IReadOnlyList<SyncEventOverlap> GetSyncEventOverlaps(WorksharingLog log)
@@ -34,6 +35,7 @@ internal static class SyncEventOverlapAnalyzer
         {
             foreach (var syncEvent in session.SyncEvents)
             {
+                syncEvent.Overlaps = Array.Empty<SyncEventOverlap>();
                 if (syncEvent.End is { } end)
                 {
                     events.Add((session, syncEvent, end));
@@ -67,6 +69,33 @@ internal static class SyncEventOverlapAnalyzer
             }
         }
 
+        var overlapsByEvent = new Dictionary<SyncEvent, List<SyncEventOverlap>>(ReferenceEqualityComparer.Instance);
+
+        foreach (var overlap in overlaps)
+        {
+            AddOverlap(overlapsByEvent, overlap.FirstEvent, overlap);
+            AddOverlap(overlapsByEvent, overlap.SecondEvent, overlap);
+        }
+
+        foreach (var (syncEvent, eventOverlaps) in overlapsByEvent)
+        {
+            syncEvent.Overlaps = eventOverlaps.AsReadOnly();
+        }
+
         return overlaps.AsReadOnly();
+    }
+
+    private static void AddOverlap(
+        Dictionary<SyncEvent, List<SyncEventOverlap>> overlapsByEvent,
+        SyncEvent syncEvent,
+        SyncEventOverlap overlap)
+    {
+        if (!overlapsByEvent.TryGetValue(syncEvent, out var eventOverlaps))
+        {
+            eventOverlaps = new List<SyncEventOverlap>();
+            overlapsByEvent.Add(syncEvent, eventOverlaps);
+        }
+
+        eventOverlaps.Add(overlap);
     }
 }

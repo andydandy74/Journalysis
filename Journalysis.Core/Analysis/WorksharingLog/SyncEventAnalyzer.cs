@@ -30,7 +30,7 @@ internal static class SyncEventAnalyzer
         {
             if (worksharingEvent.Text == SyncStart)
             {
-                syncEvents.Add(new SyncEvent(worksharingEvent.DateTime));
+                syncEvents.Add(new SyncEvent(session, worksharingEvent.DateTime));
             }
             else if (syncEvents.Count == 0)
             {

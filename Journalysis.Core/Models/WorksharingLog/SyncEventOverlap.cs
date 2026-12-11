@@ -9,6 +9,8 @@ namespace Journalysis.Core.Models
     /// </summary>
     /// <remarks>
     /// This model stores an identified pair; it does not detect overlaps or validate session ownership.
+    /// The overlap analyzer also registers each detected pair on both participating
+    /// <see cref="SyncEvent"/> instances.
     /// </remarks>
     public sealed class SyncEventOverlap
     {
