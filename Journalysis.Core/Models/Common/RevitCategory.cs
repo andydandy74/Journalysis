@@ -10,8 +10,9 @@ namespace Journalysis.Core.Models;
 /// Unique <c>OST_</c> token from the Revit API, for example <c>OST_Areas</c>.
 /// </param>
 /// <param name="Name">
-/// Display name of the category. Currently auto-generated from <see cref="BuiltInCategory"/>
-/// and awaiting replacement with the authoritative Revit UI names.
+/// Display name of the category, taken from the authoritative Revit UI category names
+/// (Revit 2026 preferred, Revit 2025 fallback). Categories absent from both lists
+/// retain a name derived from <see cref="BuiltInCategory"/>.
 /// </param>
 /// <param name="FirstSeenInRevitVersion">
 /// Earliest Revit major version in which the category was observed,
