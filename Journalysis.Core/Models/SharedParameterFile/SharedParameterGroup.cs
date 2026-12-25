@@ -60,6 +60,10 @@ public sealed class SharedParameterGroup
     /// <summary>Gets the number of parameters assigned to this group.</summary>
     public int ParameterCount => Parameters.Count;
 
+    /// <summary>Gets whether any parameters are assigned to this group.</summary>
+    /// <remarks>Equivalent to <see cref="ParameterCount"/> &gt; 0.</remarks>
+    public bool HasParameters => Parameters.Count > 0;
+
     /// <summary>Returns the name of the <see cref="SharedParameterGroup"/> type.</summary>
     public override string ToString() => nameof(SharedParameterGroup);
 }

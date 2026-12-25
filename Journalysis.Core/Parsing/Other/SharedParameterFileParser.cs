@@ -15,7 +15,8 @@ namespace Journalysis.Core.Parsing;
 /// A shared parameter file is tab-delimited. Leading <c>#</c> lines are kept as the file's
 /// comments. Each <c>*</c> header declares a section and the names of its columns, for
 /// example <c>*PARAM GUID NAME DATATYPE DATACATEGORY GROUP VISIBLE DESCRIPTION USERMODIFIABLE HIDEWHENNOVALUE</c>.
-/// The lines below the header supply one value per named column; values may be quoted with
+/// The lines below the header begin with the section keyword (for example <c>PARAM</c>) followed by
+/// one value per named column; values may be quoted with
 /// <c>"</c> when they contain a tab, and <c>""</c> represents a literal quote.
 ///
 /// <para>
@@ -127,7 +128,7 @@ public sealed class SharedParameterFileParser
             {
                 var header = SplitFields(line);
                 var name = header[0].Trim();
-                columns = header.Skip(1).Select(x => x.Trim()).ToArray();
+                columns = header.Select(x => x.Trim()).ToArray();
 
                 switch (name.ToUpperInvariant())
                 {
