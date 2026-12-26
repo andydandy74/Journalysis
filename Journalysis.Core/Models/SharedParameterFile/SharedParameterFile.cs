@@ -9,7 +9,8 @@ namespace Journalysis.Core.Models;
 /// </summary>
 /// <remarks>
 /// The constructor snapshots the supplied groups and parameters, preserving file order.
-/// Header comment lines are kept as a single string with their line breaks preserved.
+/// Comment lines from anywhere in the file are kept as a single string joined with <c>\n</c>,
+/// with the leading <c>#</c> and surrounding whitespace removed from each line.
 /// </remarks>
 public sealed class SharedParameterFile
 {
@@ -23,7 +24,8 @@ public sealed class SharedParameterFile
     /// Initializes a parsed shared parameter file.
     /// </summary>
     /// <param name="comments">
-    /// Header comment lines joined with line breaks, or <see cref="string.Empty"/> when the file has none.
+    /// Comment lines joined with <c>\n</c> with the leading <c>#</c> and surrounding
+    /// whitespace removed from each line, or <see cref="string.Empty"/> when the file has none.
     /// </param>
     /// <param name="version">Current file format version, when available.</param>
     /// <param name="minVersion">Minimum supported file format version, when available.</param>
@@ -104,9 +106,10 @@ public sealed class SharedParameterFile
     }
 
     /// <summary>
-    /// Gets the leading comment lines, joined with line breaks and including the leading <c>#</c> markers.
+    /// Gets the comment lines collected from anywhere in the file, joined with <c>\n</c> with the
+    /// leading <c>#</c> and surrounding whitespace removed from each line.
     /// </summary>
-    /// <remarks>An empty string is returned when the file has no leading comments.</remarks>
+    /// <remarks>An empty string is returned when the file has no comment lines.</remarks>
     public string Comments { get; }
 
     /// <summary>

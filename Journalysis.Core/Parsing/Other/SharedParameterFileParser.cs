@@ -12,8 +12,9 @@ namespace Journalysis.Core.Parsing;
 /// Parses Revit shared parameter files into a <see cref="SharedParameterFile"/>.
 /// </summary>
 /// <remarks>
-/// A shared parameter file is tab-delimited. Leading <c>#</c> lines are kept as the file's
-/// comments. Each <c>*</c> header declares a section and the names of its columns, for
+/// A shared parameter file is tab-delimited. <c>#</c> comment lines anywhere in the file are
+/// collected into <see cref="SharedParameterFile.Comments"/> with the leading <c>#</c> and
+/// surrounding whitespace removed. Each <c>*</c> header declares a section and the names of its columns, for
 /// example <c>*PARAM GUID NAME DATATYPE DATACATEGORY GROUP VISIBLE DESCRIPTION USERMODIFIABLE HIDEWHENNOVALUE</c>.
 /// The lines below the header begin with the section keyword (for example <c>PARAM</c>) followed by
 /// one value per named column; values may be quoted with
@@ -138,12 +139,7 @@ public sealed class SharedParameterFileParser
 
             if (line.StartsWith('#'))
             {
-                if (section == Section.None && groups.Count == 0 && parameters.Count == 0
-                    && version is null && minVersion is null)
-                {
-                    comments.Add(line);
-                }
-
+                comments.Add(line[1..].Trim());
                 continue;
             }
 
@@ -173,7 +169,7 @@ public sealed class SharedParameterFileParser
                         break;
 
                     case GroupSection:
-                        if (phase != Phase.MetaRow)
+                        if (phase != Phase.GroupHeader)
                         {
                             parsingErrors.Add(new SharedParameterFileParsingError(
                                 lineNumber, rawLine, "Unexpected *GROUP header: out of order."));
