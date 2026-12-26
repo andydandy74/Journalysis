@@ -25,18 +25,21 @@ public sealed class SharedParameter
     /// Negative built-in category ID when <paramref name="dataType"/> is <c>FAMILYTYPE</c>;
     /// otherwise <see langword="null"/>.
     /// </param>
-    /// <param name="groupId">Identifier of the group this parameter belongs to.</param>
+    /// <param name="group">
+    /// Group this parameter belongs to, or <see langword="null"/> when the <c>GROUP</c> value
+    /// does not match a declared <c>*GROUP</c> entry.
+    /// </param>
     /// <param name="visible">Whether the parameter appears in the Properties palette.</param>
     /// <param name="description">Tooltip text, when present.</param>
     /// <param name="userModifiable">Whether users can edit the value in the UI.</param>
     /// <param name="hideWhenNoValue">Whether the parameter is hidden when its value is blank.</param>
     /// <exception cref="ArgumentNullException">A required string argument is <see langword="null"/>.</exception>
-    public SharedParameter(
+    internal SharedParameter(
         string guid,
         string name,
         string dataType,
         int? dataCategory,
-        int groupId,
+        SharedParameterGroup? group,
         bool visible,
         string? description,
         bool userModifiable,
@@ -50,7 +53,7 @@ public sealed class SharedParameter
         Name = name;
         DataType = dataType;
         DataCategory = dataCategory;
-        GroupId = groupId;
+        Group = group;
         Visible = visible;
         Description = description;
         UserModifiable = userModifiable;
@@ -77,6 +80,12 @@ public sealed class SharedParameter
     }
 
     /// <summary>
+    /// Gets the group this parameter belongs to, or <see langword="null"/> when no matching
+    /// <c>*GROUP</c> entry was declared.
+    /// </summary>
+    public SharedParameterGroup? Group { get; }
+
+    /// <summary>
     /// Gets the negative built-in category ID for <c>FAMILYTYPE</c> parameters,
     /// or <see langword="null"/> when no category is specified.
     /// </summary>
@@ -87,9 +96,6 @@ public sealed class SharedParameter
 
     /// <summary>Gets the tooltip text, when present.</summary>
     public string? Description { get; }
-
-    /// <summary>Gets the identifier of the group this parameter belongs to.</summary>
-    public int GroupId { get; }
 
     /// <summary>Gets the 36-character GUID reported by the file.</summary>
     public string Guid { get; }

@@ -20,13 +20,19 @@ namespace Journalysis.Core.Parsing;
 /// <c>"</c> when they contain a tab, and <c>""</c> represents a literal quote.
 ///
 /// <para>
+/// The sections follow a strict order: <c>*META</c> header and one <c>META</c> row,
+/// <c>*GROUP</c> header and one or more <c>GROUP</c> rows, then <c>*PARAM</c> header
+/// and one or more <c>PARAM</c> rows. <c>#</c> comments may appear anywhere.
+/// Missing or repeated headers/rows and out-of-order headers or data rows are reported
+/// through <see cref="SharedParameterFile.ParsingErrors"/> while later lines are still parsed.
+/// Each group is linked to the parameters whose <see cref="SharedParameter.Group"/> matches it.
+/// </para>
+/// <para>
 /// Columns are matched to model properties by header name (case-insensitively). Columns
 /// absent from the header leave their property at its default (<see langword="null"/> for
-/// text and category, <see langword="false"/> for flags). Unknown sections and comments
-/// inside a section are ignored. Malformed lines are skipped and reported through
-/// <see cref="SharedParameterFile.ParsingErrors"/> while later lines are still parsed.
-/// Each group is linked to the parameters whose <see cref="SharedParameter.GroupId"/>
-/// matches its <see cref="SharedParameterGroup.Id"/>.
+/// text and category, <see langword="false"/> for flags). Malformed lines are skipped and
+/// reported through <see cref="SharedParameterFile.ParsingErrors"/> while later lines are
+/// still parsed.
 /// </para>
 ///
 /// <para>
@@ -61,6 +67,15 @@ public sealed class SharedParameterFileParser
         Param,
     }
 
+    private enum Phase
+    {
+        MetaHeader,
+        MetaRow,
+        GroupHeader,
+        GroupRows,
+        ParamRows,
+    }
+
     /// <summary>Parses a shared parameter file from a file path.</summary>
     /// <param name="path">Path to a Revit shared parameter TXT file.</param>
     /// <returns>A parsed <see cref="SharedParameterFile"/> instance.</returns>
@@ -93,14 +108,21 @@ public sealed class SharedParameterFileParser
     {
         var comments = new List<string>();
         var replacementCharacterCount = 0;
-        var groups = new List<(int Id, string Name)>();
+        var groups = new List<SharedParameterGroup>();
         var parameters = new List<SharedParameter>();
         var parsingErrors = new List<SharedParameterFileParsingError>();
         int? version = null;
         int? minVersion = null;
         bool? preRevit2020 = null;
+        var phase = Phase.MetaHeader;
         var section = Section.None;
         var columns = Array.Empty<string>();
+        var metaHeaderFound = false;
+        var metaRowCount = 0;
+        var groupHeaderFound = false;
+        var groupRowCount = 0;
+        var paramHeaderFound = false;
+        var paramRowCount = 0;
         var lineNumber = 0;
 
         while (reader.ReadLine() is { } rawLine)
@@ -129,33 +151,74 @@ public sealed class SharedParameterFileParser
             {
                 var header = SplitFields(line);
                 var name = header[0].Trim();
-                columns = header.Select(x => x.Trim()).ToArray();
+                var headerColumns = header.Select(x => x.Trim()).ToArray();
 
                 switch (name.ToUpperInvariant())
                 {
                     case MetaSection:
-                        section = Section.Meta;
+                        if (phase != Phase.MetaHeader)
+                        {
+                            parsingErrors.Add(new SharedParameterFileParsingError(
+                                lineNumber, rawLine, "Unexpected *META header: out of order."));
+                            section = Section.None;
+                        }
+                        else
+                        {
+                            metaHeaderFound = true;
+                            columns = headerColumns;
+                            section = Section.Meta;
+                            phase = Phase.MetaRow;
+                        }
+
                         break;
 
                     case GroupSection:
-                        section = CheckColumns(
-                            name, columns, [IdColumn, NameColumn], lineNumber, rawLine, parsingErrors)
-                            ? Section.Group
-                            : Section.None;
+                        if (phase != Phase.MetaRow)
+                        {
+                            parsingErrors.Add(new SharedParameterFileParsingError(
+                                lineNumber, rawLine, "Unexpected *GROUP header: out of order."));
+                            section = Section.None;
+                        }
+                        else
+                        {
+                            groupHeaderFound = true;
+                            columns = headerColumns;
+                            section = CheckColumns(
+                                name, columns, [IdColumn, NameColumn], lineNumber, rawLine, parsingErrors)
+                                ? Section.Group
+                                : Section.None;
+                            phase = Phase.GroupRows;
+                        }
+
                         break;
 
                     case ParamSection:
-                        preRevit2020 = Array.FindIndex(
-                            columns,
-                            column => string.Equals(column, HideWhenNoValueColumn, StringComparison.OrdinalIgnoreCase)) < 0;
-                        section = CheckColumns(
-                            name, columns, [GuidColumn, NameColumn, DataTypeColumn, GroupColumn],
-                            lineNumber, rawLine, parsingErrors)
-                            ? Section.Param
-                            : Section.None;
+                        if (!groupHeaderFound || phase != Phase.GroupRows)
+                        {
+                            parsingErrors.Add(new SharedParameterFileParsingError(
+                                lineNumber, rawLine, "Unexpected *PARAM header: out of order."));
+                            section = Section.None;
+                        }
+                        else
+                        {
+                            paramHeaderFound = true;
+                            columns = headerColumns;
+                            preRevit2020 = Array.FindIndex(
+                                columns,
+                                column => string.Equals(column, HideWhenNoValueColumn, StringComparison.OrdinalIgnoreCase)) < 0;
+                            section = CheckColumns(
+                                name, columns, [GuidColumn, NameColumn, DataTypeColumn, GroupColumn],
+                                lineNumber, rawLine, parsingErrors)
+                                ? Section.Param
+                                : Section.None;
+                            phase = Phase.ParamRows;
+                        }
+
                         break;
 
                     default:
+                        parsingErrors.Add(new SharedParameterFileParsingError(
+                            lineNumber, rawLine, $"Unexpected section header '{name}'."));
                         section = Section.None;
                         break;
                 }
@@ -168,6 +231,11 @@ public sealed class SharedParameterFileParser
                 switch (section)
                 {
                     case Section.Meta:
+                        if (metaRowCount > 0)
+                        {
+                            throw new FormatException("More than one META data row is not allowed.");
+                        }
+
                         var meta = ParseMetaLine(line, columns);
                         if (meta.Version is { } parsedVersion)
                         {
@@ -179,14 +247,26 @@ public sealed class SharedParameterFileParser
                             minVersion = parsedMinVersion;
                         }
 
+                        metaRowCount++;
+                        phase = Phase.GroupHeader;
                         break;
 
                     case Section.Group:
-                        groups.Add(ParseGroupLine(line, columns));
+                        var group = ParseGroupLine(line, columns);
+                        groups.Add(new SharedParameterGroup(group.Id, group.Name));
+                        groupRowCount++;
                         break;
 
                     case Section.Param:
-                        parameters.Add(ParseParameterLine(line, columns));
+                        var parameter = ParseParameterLine(line, columns, groups);
+                        parameters.Add(parameter);
+                        parameter.Group?.AddParameter(parameter);
+                        paramRowCount++;
+                        break;
+
+                    default:
+                        parsingErrors.Add(new SharedParameterFileParsingError(
+                            lineNumber, rawLine, "Unexpected data row outside a valid section."));
                         break;
                 }
             }
@@ -197,16 +277,48 @@ public sealed class SharedParameterFileParser
             }
         }
 
-        var linkedGroups = groups
-            .Select(group => new SharedParameterGroup(
-                group.Id, group.Name, parameters.Where(parameter => parameter.GroupId == group.Id)))
-            .ToArray();
+        var endLine = lineNumber + 1;
+        if (!metaHeaderFound)
+        {
+            parsingErrors.Add(new SharedParameterFileParsingError(
+                endLine, string.Empty, "Required *META header is missing."));
+        }
+
+        if (metaRowCount == 0)
+        {
+            parsingErrors.Add(new SharedParameterFileParsingError(
+                endLine, string.Empty, "Required META data row is missing."));
+        }
+
+        if (!groupHeaderFound)
+        {
+            parsingErrors.Add(new SharedParameterFileParsingError(
+                endLine, string.Empty, "Required *GROUP header is missing."));
+        }
+
+        if (groupRowCount == 0)
+        {
+            parsingErrors.Add(new SharedParameterFileParsingError(
+                endLine, string.Empty, "Required GROUP data row is missing."));
+        }
+
+        if (!paramHeaderFound)
+        {
+            parsingErrors.Add(new SharedParameterFileParsingError(
+                endLine, string.Empty, "Required *PARAM header is missing."));
+        }
+
+        if (paramRowCount == 0)
+        {
+            parsingErrors.Add(new SharedParameterFileParsingError(
+                endLine, string.Empty, "Required PARAM data row is missing."));
+        }
 
         return new SharedParameterFile(
             string.Join("\n", comments),
             version,
             minVersion,
-            linkedGroups,
+            groups,
             parameters,
             encoding,
             replacementCharacterCount,
@@ -264,7 +376,8 @@ public sealed class SharedParameterFileParser
         return (id, name.Trim());
     }
 
-    private static SharedParameter ParseParameterLine(string line, string[] columns)
+    private static SharedParameter ParseParameterLine(
+        string line, string[] columns, IReadOnlyList<SharedParameterGroup> groups)
     {
         var fields = SplitFields(line);
         var guid = RequiredField(fields, columns, GuidColumn);
@@ -277,6 +390,7 @@ public sealed class SharedParameterFileParser
             throw new FormatException($"Group ID '{groupIdText}' is not a valid integer.");
         }
 
+        var group = groups.FirstOrDefault(candidate => candidate.Id == groupId);
         var description = GetField(fields, columns, DescriptionColumn);
 
         return new SharedParameter(
@@ -284,7 +398,7 @@ public sealed class SharedParameterFileParser
             name,
             dataType,
             ParseOptionalInteger(GetField(fields, columns, DataCategoryColumn)),
-            groupId,
+            group,
             ParseFlag(GetField(fields, columns, VisibleColumn)),
             string.IsNullOrEmpty(description) ? null : description,
             ParseFlag(GetField(fields, columns, UserModifiableColumn)),

@@ -54,7 +54,7 @@ public sealed class SharedParameterFile
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="replacementCharacterCount"/> is negative.
     /// </exception>
-    public SharedParameterFile(
+    internal SharedParameterFile(
         string comments,
         int? version,
         int? minVersion,
@@ -97,6 +97,8 @@ public sealed class SharedParameterFile
         MinVersion = minVersion;
         Groups = Array.AsReadOnly(groupSnapshot);
         Parameters = Array.AsReadOnly(parameterSnapshot);
+        UngroupedParameters = Array.AsReadOnly(
+            parameterSnapshot.Where(parameter => parameter.Group is null).ToArray());
         ParsingErrors = Array.AsReadOnly(parsingErrorSnapshot);
         PreRevit2020 = preRevit2020;
     }
@@ -167,6 +169,23 @@ public sealed class SharedParameterFile
 
     /// <summary>Gets the number of parameters in the file.</summary>
     public int ParameterCount => Parameters.Count;
+
+    /// <summary>
+    /// Gets the parameters whose <see cref="SharedParameter.Group"/> is <see langword="null"/>,
+    /// in file order.
+    /// </summary>
+    /// <remarks>
+    /// These parameters reference a numeric group ID with no matching <c>*GROUP</c> entry.
+    /// They are still included in <see cref="Parameters"/>.
+    /// </remarks>
+    public IReadOnlyList<SharedParameter> UngroupedParameters { get; }
+
+    /// <summary>Gets the number of parameters with no resolved group.</summary>
+    public int UngroupedParameterCount => UngroupedParameters.Count;
+
+    /// <summary>Gets whether any parameters have no resolved group.</summary>
+    /// <remarks>Equivalent to <see cref="UngroupedParameterCount"/> &gt; 0.</remarks>
+    public bool HasUngroupedParameters => UngroupedParameterCount > 0;
 
     /// <summary>
     /// Gets whether the file was created before Revit 2020, inferred from the absence of the
