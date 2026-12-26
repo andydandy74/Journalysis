@@ -39,6 +39,11 @@ public sealed class SharedParameterFile
     /// <param name="parsingErrors">
     /// Recoverable parsing errors, or <see langword="null"/> when no errors were reported.
     /// </param>
+    /// <param name="preRevit2020">
+    /// Whether the file was created before Revit 2020, inferred by the parser from the absence
+    /// of the <c>HIDEWHENNOVALUE</c> column in the last <c>*PARAM</c> header;
+    /// <see langword="null"/> when the file has no <c>*PARAM</c> header.
+    /// </param>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="comments"/>, <paramref name="groups"/>, or <paramref name="parameters"/> is <see langword="null"/>.
     /// </exception>
@@ -57,7 +62,8 @@ public sealed class SharedParameterFile
         IEnumerable<SharedParameter> parameters,
         string encoding,
         int replacementCharacterCount,
-        IReadOnlyList<SharedParameterFileParsingError>? parsingErrors = null)
+        IReadOnlyList<SharedParameterFileParsingError>? parsingErrors = null,
+        bool? preRevit2020 = null)
     {
         ArgumentNullException.ThrowIfNull(comments);
         ArgumentNullException.ThrowIfNull(groups);
@@ -92,6 +98,7 @@ public sealed class SharedParameterFile
         Groups = Array.AsReadOnly(groupSnapshot);
         Parameters = Array.AsReadOnly(parameterSnapshot);
         ParsingErrors = Array.AsReadOnly(parsingErrorSnapshot);
+        PreRevit2020 = preRevit2020;
     }
 
     /// <summary>
@@ -160,6 +167,16 @@ public sealed class SharedParameterFile
 
     /// <summary>Gets the number of parameters in the file.</summary>
     public int ParameterCount => Parameters.Count;
+
+    /// <summary>
+    /// Gets whether the file was created before Revit 2020, inferred from the absence of the
+    /// <c>HIDEWHENNOVALUE</c> column in the last <c>*PARAM</c> header.
+    /// </summary>
+    /// <remarks>
+    /// <see langword="true"/> when the column is missing, <see langword="false"/> when it is present,
+    /// and <see langword="null"/> when the file declares no <c>*PARAM</c> header.
+    /// </remarks>
+    public bool? PreRevit2020 { get; }
 
     /// <summary>Gets whether any recoverable parsing errors were reported.</summary>
     public bool HasParsingErrors => ParsingErrors.Count > 0;

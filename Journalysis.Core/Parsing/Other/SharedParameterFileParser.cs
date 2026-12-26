@@ -98,6 +98,7 @@ public sealed class SharedParameterFileParser
         var parsingErrors = new List<SharedParameterFileParsingError>();
         int? version = null;
         int? minVersion = null;
+        bool? preRevit2020 = null;
         var section = Section.None;
         var columns = Array.Empty<string>();
         var lineNumber = 0;
@@ -144,6 +145,9 @@ public sealed class SharedParameterFileParser
                         break;
 
                     case ParamSection:
+                        preRevit2020 = Array.FindIndex(
+                            columns,
+                            column => string.Equals(column, HideWhenNoValueColumn, StringComparison.OrdinalIgnoreCase)) < 0;
                         section = CheckColumns(
                             name, columns, [GuidColumn, NameColumn, DataTypeColumn, GroupColumn],
                             lineNumber, rawLine, parsingErrors)
@@ -206,7 +210,8 @@ public sealed class SharedParameterFileParser
             parameters,
             encoding,
             replacementCharacterCount,
-            parsingErrors);
+            parsingErrors,
+            preRevit2020);
     }
 
     private static int CountReplacementCharacters(string line) =>
