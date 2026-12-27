@@ -3,7 +3,7 @@ using Journalysis.Core.Models;
 namespace Journalysis.Core.ReferenceData;
 
 /// <summary>
-/// Annual data snapshot for <see cref="PostableCommands"/>.
+/// Annual data snapshot for <see cref="RevitPostableCommands"/>.
 /// IDs and descriptions come from the Autodesk Revit API reference for 2025-2027
 /// (https://help.autodesk.com/cloudhelp/2027/ENU/Revit-API-MainReference/files/html/f6ccdc1b-6ac3-9c49-d0bb-8a7d1877eab0.htm).
 /// The apidocs.co pages for 2015-2024
@@ -19,9 +19,9 @@ namespace Journalysis.Core.ReferenceData;
 /// LastSeenInRevitVersion is 2027 for names still present in the newest tracked version.
 /// Renamed commands keep both the old and new names and therefore share an ID.
 /// </remarks>
-public static partial class PostableCommands
+public static partial class RevitPostableCommands
 {
-    internal static PostableCommand[] CreateEntries() =>
+    internal static RevitPostableCommand[] CreateEntries() =>
     [
         new(33863, "AcquireCoordinates", "Determines the coordinates used in a linked project, and uses them for the current project.", null, 2027),
         new(35194, "ActivateControlsAndDimensions", "Enable or disable the visibility of pins, constraints, and temporary dimensions when multiple elements are selected.", 2023, 2027),

@@ -26,7 +26,7 @@ namespace Journalysis.Core.Models;
 /// Most recent Revit major version in which the name was observed
 /// (<c>2027</c> when it is still present in the newest tracked version).
 /// </param>
-public sealed record PostableCommand(
+public sealed record RevitPostableCommand(
     int Id,
     string Name,
     string Description,
