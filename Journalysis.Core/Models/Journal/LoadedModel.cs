@@ -27,6 +27,12 @@ public sealed class LoadedModel
 
         Journal = journal;
         Path = path;
+        if (path is not null)
+        {
+            // These are paths recorded by Revit, not necessarily paths on the current OS.
+            var separator = Math.Max(path.LastIndexOf('\\'), path.LastIndexOf('/'));
+            Filename = path[(separator + 1)..];
+        }
         Events = new List<LoadedModelEvent> { initialEvent };
     }
 
@@ -56,6 +62,11 @@ public sealed class LoadedModel
     public string? Path { get; }
 
     /// <summary>
+    /// Gets the file-name portion extracted from <see cref="Path"/>, or <see langword="null"/> when no path was detected.
+    /// </summary>
+    public string? Filename { get; }
+
+    /// <summary>
     /// Returns the name of the <see cref="LoadedModel"/> type.
     /// </summary>
     public override string ToString() => nameof(LoadedModel);
@@ -81,10 +92,21 @@ public sealed class LoadedModel
     /// </summary>
     /// <remarks>
     /// The value is computed on first access and then cached.
-    /// This property assumes both markers exist in the block range.
+    /// When fewer than two markers exist, returns a single-element list containing
+    /// <see cref="Version"/> if available, or an empty list otherwise.
     /// </remarks>
     public IReadOnlyList<string> VersionHistory =>
         _versionHistory ??= GetVersionHistoryInternal();
+
+    /// <summary>
+    /// Gets a value indicating whether <see cref="VersionHistory"/> contains more than one entry,
+    /// meaning a save-history block with at least two 'Document save history' markers was found.
+    /// </summary>
+    /// <remarks>
+    /// This property uses the cached <see cref="VersionHistory"/>, so the single-item
+    /// <see cref="Version"/> fallback and empty list both return <see langword="false"/>.
+    /// </remarks>
+    public bool HasVersionHistory => VersionHistory.Count > 1;
 
     private IReadOnlyList<JournalLine> GetLinesBetweenOpenAndLoadedBlocks()
     {
@@ -116,6 +138,11 @@ public sealed class LoadedModel
             .Where(x => x.RawText.Contains(":< Document save history", StringComparison.Ordinal))
             .Select(x => x.Number)
             .ToArray();
+
+        if (saveHistoryMarkers.Length < 2)
+        {
+            return Version is { } version ? [version] : Array.Empty<string>();
+        }
 
         var start = saveHistoryMarkers[0] + 1;
         var end = saveHistoryMarkers[1];
