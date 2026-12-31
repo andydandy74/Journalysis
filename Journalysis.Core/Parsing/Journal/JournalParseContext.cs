@@ -23,6 +23,11 @@ internal sealed class JournalParseContext
     public string? Build { get; set; }
 
     /// <summary>
+    /// Gets or sets the name of the most recent Log Summary group header.
+    /// </summary>
+    public string? CurrentLogSummaryGroup { get; set; }
+
+    /// <summary>
     /// Gets or sets whether the initial (non-delta) memory-metrics line has been captured.
     /// </summary>
     /// <remarks>

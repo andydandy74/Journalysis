@@ -772,11 +772,82 @@ public sealed class JournalKeyboardEventLine : JournalLine
     /// tokens are not lost; see <see cref="JournalKeyboardKey"/> for the documented vocabulary.
     /// </summary>
     public string? Key { get; set; }
-
+ 
     /// <inheritdoc/>
     public override JournalLineKind Kind => JournalLineKind.KeyboardEvent;
 }
-
+ 
+/// <summary>
+/// Parsed key/value line inside a "Log Summary" diagnostic block.
+/// </summary>
+/// <remarks>
+/// Revit emits Log Summary blocks at startup (after "Journal Init") and at exit
+/// (after "Journal Exit"). Each block is introduced by a "0:&lt; Log Summary"
+/// timestamp comment and closed by a "BC: ..." timestamp comment. Lines with a
+/// single leading dot introduce a group (for example ".ThreadPool"); lines with
+/// three leading dots carry a counter or setting (for example
+/// "...ParallelCores = 16"). Values may include a trailing parenthetical
+/// annotation such as "1 (Enabled)".
+/// Only records with EntryType = Entry carry Key/Value data; GroupHeader records
+/// exist only to supply the Group name and are not interesting for counter analysis.
+/// </remarks>
+public sealed class JournalLogSummaryLine : JournalLine
+{
+    /// <summary>
+    /// Initializes a parsed <see cref="JournalLogSummaryLine"/> record.
+    /// </summary>
+    /// <param name="number">Original physical line number in the source file.</param>
+    /// <param name="rawText">Raw (possibly merged) journal text for this record.</param>
+    /// <param name="block">Timestamp-delimited block number this record belongs to.</param>
+    /// <param name="entryType">Whether this line is a group header or a key/value entry.</param>
+    /// <param name="position">The Log Summary block this line belongs to.</param>
+    public JournalLogSummaryLine(
+        int number,
+        string rawText,
+        int block,
+        JournalLogSummaryEntryType entryType,
+        LogSummaryPosition position)
+        : base(number, rawText, block)
+    {
+        EntryType = entryType;
+        Position = position;
+    }
+ 
+    /// <summary>
+    /// Gets the classification of this Log Summary line. Filter for Entry to get
+    /// the records carrying counter/setting data.
+    /// </summary>
+    public JournalLogSummaryEntryType EntryType { get; }
+ 
+    /// <summary>
+    /// Gets or sets the name of the current group (without leading dots),
+    /// set on both group headers and their entries.
+    /// </summary>
+    public string? Group { get; set; }
+ 
+    /// <inheritdoc/>
+    public override JournalLineKind Kind => JournalLineKind.LogSummary;
+ 
+    /// <summary>
+    /// Gets or sets the parsed key from an entry line (without leading dots);
+    /// <see langword="null"/> for group headers.
+    /// </summary>
+    public string? Key { get; set; }
+ 
+    /// <summary>
+    /// Gets or sets whether this line belongs to the first (Startup) or last
+    /// (Shutdown) Log Summary block of the journal; intermediate blocks have
+    /// <see cref="LogSummaryPosition.Unknown"/>.
+    /// </summary>
+    public LogSummaryPosition Position { get; set; }
+ 
+    /// <summary>
+    /// Gets or sets the parsed value text, including any trailing parenthetical
+    /// annotation; <see langword="null"/> for group headers.
+    /// </summary>
+    public string? Value { get; set; }
+}
+ 
 /// <summary>
 /// Parsed memory-metrics comment with VM/RAM usage values.
 /// </summary>

@@ -89,6 +89,10 @@ internal static class JournalLineParser
                 ParseKeyboardEvent(keyboardEvent);
                 break;
 
+            case JournalLogSummaryLine logSummary:
+                ParseLogSummary(logSummary, context);
+                break;
+
             case JournalMemoryMetricsLine memoryMetrics:
                 ParseMemoryMetrics(memoryMetrics, context);
                 break;
@@ -1799,6 +1803,38 @@ internal static class JournalLineParser
     }
 
     /// <summary>
+    /// Extracts group, key, and value fields from a Log Summary record.
+    /// </summary>
+    /// <param name="line">Log Summary record.</param>
+    /// <param name="context">Shared parse context.</param>
+    private static void ParseLogSummary(
+        JournalLogSummaryLine line,
+        JournalParseContext context)
+    {
+        var payload = JournalRecordBuilder.GetCommentPayload(line.RawText);
+        if (payload is null)
+        {
+            return;
+        }
+
+        if (line.EntryType == JournalLogSummaryEntryType.GroupHeader)
+        {
+            line.Group = payload[1..].Trim();
+            context.CurrentLogSummaryGroup = line.Group;
+            return;
+        }
+
+        line.Group = context.CurrentLogSummaryGroup;
+        var separatorIndex = payload.IndexOf(" = ", StringComparison.Ordinal);
+        if (separatorIndex > 3)
+        {
+            line.Key = payload[3..separatorIndex].Trim();
+            var value = payload[(separatorIndex + 3)..].Trim();
+            line.Value = value.Length == 0 ? null : value;
+        }
+    }
+
+    /// <summary>
     /// Extracts inverted key/value fields from a SystemSettings record (value=key).
     /// </summary>
     /// <param name="line">System-information record.</param>
@@ -1807,7 +1843,7 @@ internal static class JournalLineParser
         JournalSystemInformationLine line,
         JournalParseContext context)
     {
-        var payload = JournalRecordBuilder.GetStartupInformationPayload(line.RawText);
+        var payload = JournalRecordBuilder.GetCommentPayload(line.RawText);
         if (payload is null)
         {
             return;
@@ -1833,7 +1869,7 @@ internal static class JournalLineParser
         JournalSystemInformationLine line,
         JournalParseContext context)
     {
-        var payload = JournalRecordBuilder.GetStartupInformationPayload(line.RawText);
+        var payload = JournalRecordBuilder.GetCommentPayload(line.RawText);
         if (payload is null)
         {
             return;
@@ -2237,6 +2273,11 @@ internal static class JournalLineParser
         line.Description = description.Length == 0
             ? null
             : description;
+
+        if (line.Description == "Log Summary")
+        {
+            context.CurrentLogSummaryGroup = null;
+        }
 
         // An ANTECEDENT block links only to the immediately following debug timestamp.
         // Any other record in between leaves both links unset.

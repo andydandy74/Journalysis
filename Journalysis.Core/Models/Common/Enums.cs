@@ -429,7 +429,14 @@ public enum JournalLineKind
     /// Known key tokens are documented by <see cref="JournalKeyboardKey"/>.
     /// </summary>
     KeyboardEvent,
-
+ 
+    /// <summary>
+    /// Diagnostic Log Summary line recorded in startup and exit summary blocks,
+    /// carrying a group header or a key/value counter.
+    /// Line shapes are documented by <see cref="JournalLogSummaryEntryType"/>.
+    /// </summary>
+    LogSummary,
+ 
     /// <summary>
     /// Memory-usage comment containing VM/RAM availability, used, and peak metrics.
     /// </summary>
@@ -484,6 +491,63 @@ public enum JournalLineKind
     /// can be used to cross-reference the journal with its worksharing log.
     /// </summary>
     WorksharingEvent
+}
+
+/// <summary>
+/// Identifies the line shape inside a "Log Summary" diagnostic block.
+/// </summary>
+/// <remarks>
+/// Group headers start with a single dot (for example ".ThreadPool"); entry lines
+/// start with three dots and use " = " (for example "...ParallelCores = 16").
+/// Only Entry records carry Key/Value counter data.
+/// </remarks>
+public enum JournalLogSummaryEntryType
+{
+    /// <summary>
+    /// Unrecognized Log Summary line.
+    /// </summary>
+    Unknown = 0,
+
+    /// <summary>
+    /// Group header starting with a single dot (for example ".ThreadPool").
+    /// Has no Key or Value; it only supplies the Group name for subsequent entries.
+    /// </summary>
+    GroupHeader,
+
+    /// <summary>
+    /// Counter or setting line starting with three dots and using " = "
+    /// (for example "...ParallelCores = 16"). This is the only interesting
+    /// Log Summary shape for data analysis because it carries Key and Value.
+    /// </summary>
+    Entry
+}
+
+/// <summary>
+/// Identifies whether a Log Summary block is the first (startup) or last (shutdown)
+/// summary block in a journal.
+/// </summary>
+public enum LogSummaryPosition
+{
+    /// <summary>
+    /// Defensive default for an unassigned position; classified Log Summary lines
+    /// always receive Startup, Body, or Shutdown.
+    /// </summary>
+    Unknown = 0,
+
+    /// <summary>
+    /// The first Log Summary block of the journal (startup).
+    /// </summary>
+    Startup,
+
+    /// <summary>
+    /// A Log Summary block that is neither the startup nor the shutdown block.
+    /// </summary>
+    Body,
+
+    /// <summary>
+    /// The Log Summary block immediately following a "Journal Exit" timestamp (shutdown).
+    /// </summary>
+    Shutdown
 }
 
 /// <summary>

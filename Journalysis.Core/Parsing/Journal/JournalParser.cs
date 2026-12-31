@@ -113,7 +113,7 @@ public sealed class JournalParser
 
             context.PreviousLine = record;
         }
-
+ 
         return context;
     }
 

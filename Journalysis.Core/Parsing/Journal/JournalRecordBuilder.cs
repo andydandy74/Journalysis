@@ -176,6 +176,33 @@ internal static class JournalRecordBuilder
             return;
         }
 
+        if (state.LogSummaryStarted)
+        {
+            if (IsLogSummaryGroupHeader(line))
+            {
+                records.Add(new JournalLogSummaryLine(
+                    state.PhysicalLineNumber,
+                    line,
+                    state.CurrentBlock,
+                    JournalLogSummaryEntryType.GroupHeader,
+                    state.CurrentLogSummaryPosition));
+                return;
+            }
+
+            if (IsLogSummaryEntry(line))
+            {
+                records.Add(new JournalLogSummaryLine(
+                    state.PhysicalLineNumber,
+                    line,
+                    state.CurrentBlock,
+                    JournalLogSummaryEntryType.Entry,
+                    state.CurrentLogSummaryPosition));
+                return;
+            }
+
+            state.LogSummaryStarted = false;
+        }
+
         if (!state.SystemInformationStarted)
         {
             if (line.Contains(":< SystemSettings:", StringComparison.Ordinal))
@@ -327,11 +354,11 @@ internal static class JournalRecordBuilder
     }
 
     /// <summary>
-    /// Extracts the payload following the <c>:&lt;</c> marker from a startup comment line.
+    /// Extracts the payload following the <c>:&lt;</c> marker from a comment line.
     /// </summary>
     /// <param name="rawText">Raw or normalized record text.</param>
     /// <returns>Trimmed payload, or <see langword="null"/> when no marker is present.</returns>
-    internal static string? GetStartupInformationPayload(string rawText)
+    internal static string? GetCommentPayload(string rawText)
     {
         var text = rawText.Length > 0 && rawText[0] == '\''
             ? rawText[1..]
@@ -363,7 +390,7 @@ internal static class JournalRecordBuilder
     /// <param name="line">Normalized input line.</param>
     private static bool HasSystemSettingsPayload(string line)
     {
-        var payload = GetStartupInformationPayload(line);
+        var payload = GetCommentPayload(line);
         if (payload is null)
         {
             return false;
@@ -385,7 +412,7 @@ internal static class JournalRecordBuilder
     /// <param name="line">Normalized input line.</param>
     private static bool HasLicensePayload(string line)
     {
-        var payload = GetStartupInformationPayload(line);
+        var payload = GetCommentPayload(line);
         if (payload is null)
         {
             return false;
@@ -393,6 +420,34 @@ internal static class JournalRecordBuilder
 
         var separatorIndex = payload.IndexOf(": ", StringComparison.Ordinal);
         return separatorIndex > 0 && LicenseKeys.Contains(payload[..separatorIndex].Trim());
+    }
+
+    /// <summary>
+    /// Determines whether a comment line is a Log Summary group header (".Group").
+    /// </summary>
+    /// <param name="line">Normalized input line.</param>
+    private static bool IsLogSummaryGroupHeader(string line)
+    {
+        var payload = GetCommentPayload(line);
+        return payload is not null &&
+               payload.Length > 1 &&
+               payload[0] == '.' &&
+               payload[1] != '.' &&
+               !payload.Contains('=');
+    }
+
+    /// <summary>
+    /// Determines whether a comment line is a Log Summary entry ("...Key = Value").
+    /// </summary>
+    /// <param name="line">Normalized input line.</param>
+    private static bool IsLogSummaryEntry(string line)
+    {
+        var payload = GetCommentPayload(line);
+        return payload is not null &&
+               payload.StartsWith("...", StringComparison.Ordinal) &&
+               payload.Length > 3 &&
+               payload[3] != '.' &&
+               payload.Contains(" = ");
     }
 
     /// <summary>
@@ -536,6 +591,17 @@ internal static class JournalRecordBuilder
         if (IsTimeStampStart(line))
         {
             state.CurrentBlock++;
+            var isLogSummaryHeader = line.Contains(":< Log Summary", StringComparison.Ordinal);
+            state.LogSummaryStarted = isLogSummaryHeader;
+            if (isLogSummaryHeader)
+            {
+                state.LogSummaryCount++;
+                state.CurrentLogSummaryPosition =
+                    state.LastTimeStampWasJournalExit ? LogSummaryPosition.Shutdown
+                        : state.LogSummaryCount == 1 ? LogSummaryPosition.Startup
+                        : LogSummaryPosition.Body;
+            }
+            state.LastTimeStampWasJournalExit = line.Contains(";  Journal Exit", StringComparison.Ordinal);
             state.CurrentStartupInformationType =
                 !state.SystemInformationStarted &&
                 line.Contains(":< Delayed start", StringComparison.Ordinal)
@@ -713,6 +779,26 @@ internal sealed class JournalRecordBuilderState
     /// </summary>
     public JournalSystemInformationType CurrentStartupInformationType { get; set; } =
         JournalSystemInformationType.Unknown;
+
+    /// <summary>
+    /// Gets or sets whether parser is inside a Log Summary diagnostic block.
+    /// </summary>
+    public bool LogSummaryStarted { get; set; }
+
+    /// <summary>
+    /// Gets or sets the number of Log Summary blocks seen so far.
+    /// </summary>
+    public int LogSummaryCount { get; set; }
+
+    /// <summary>
+    /// Gets or sets the position assigned to the current Log Summary block.
+    /// </summary>
+    public LogSummaryPosition CurrentLogSummaryPosition { get; set; } = LogSummaryPosition.Unknown;
+
+    /// <summary>
+    /// Gets or sets whether the immediately preceding timestamp was "Journal Exit".
+    /// </summary>
+    public bool LastTimeStampWasJournalExit { get; set; }
 
     /// <summary>
     /// Gets or sets the current 1-based physical line number being processed.
