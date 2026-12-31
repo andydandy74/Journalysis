@@ -966,6 +966,28 @@ public sealed class JournalMouseEventLine : JournalLine
 /// <see langword="null"/>. This section is not split into numbered items.
 /// </description>
 /// </item>
+/// <item>
+/// <term><see cref="JournalSystemInformationType.SystemSettings"/></term>
+/// <description>
+/// <c>multiCoreCharacteristic</c>, <c>isDotNetInstalled</c>,
+/// <c>isAspNetInstalled</c>, <c>dotNetInstalledVersionString</c>, and
+/// <c>isProcessUserModeExceptionPolicyDisabledForCallbackFilter</c>.
+/// Raw lines use an inverted <c>value=key</c> layout; <see cref="Key"/> holds
+/// the setting name and <see cref="Value"/> holds its value.
+/// All lines share one <see cref="ItemNumber"/>, the first in the journal-wide
+/// system-information sequence.
+/// </description>
+/// </item>
+/// <item>
+/// <term><see cref="JournalSystemInformationType.RevitLicense"/></term>
+/// <description>
+/// <c>License mode</c>, <c>Status</c>, <c>Type</c>, <c>Usage</c>,
+/// <c>Behavior</c>, and <c>Expiration</c>. Introduced by a "Delayed start"
+/// timestamp comment and split on the first ": "; <see cref="Value"/> may hold
+/// localized text. All lines share one <see cref="ItemNumber"/>, following
+/// <see cref="JournalSystemInformationType.SystemSettings"/> in the journal-wide sequence.
+/// </description>
+/// </item>
 /// </list>
 ///
 /// Each physical key/value line is represented by a separate

@@ -632,6 +632,8 @@ public enum JournalMouseEventType
 /// <remarks>
 /// System-information sections are introduced by comments such as
 /// "OPERATING SYSTEM INFORMATION:" and contain key/value hardware or environment data.
+/// The startup "SystemSettings:" and "Delayed start" license sections use different
+/// markers and their own key/value separators.
 /// Revit Graphics Information sections are introduced by "Revit Graphics Information"
 /// comments and use either a colon or a space-colon-space separator.
 /// Printer, PrinterConfiguration, and VideoController sections may describe multiple
@@ -673,7 +675,17 @@ public enum JournalSystemInformationType
     /// Revit Graphics Information section: graphics mode, hardware/overlay usage,
     /// video-card certification, and driver details.
     /// </summary>
-    RevitGraphicsInformation
+    RevitGraphicsInformation,
+
+    /// <summary>
+    /// Startup system-settings section introduced by "SystemSettings:" after loadAllDB.
+    /// </summary>
+    SystemSettings,
+
+    /// <summary>
+    /// License details printed after "Delayed start" comment during startup.
+    /// </summary>
+    RevitLicense
 }
 
 /// <summary>

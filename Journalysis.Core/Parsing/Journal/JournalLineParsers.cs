@@ -102,14 +102,20 @@ internal static class JournalLineParser
                 break;
 
             case JournalSystemInformationLine systemInformation:
-                if (systemInformation.SystemInformationType ==
-                    JournalSystemInformationType.RevitGraphicsInformation)
+                switch (systemInformation.SystemInformationType)
                 {
-                    ParseGraphicsInformation(systemInformation);
-                }
-                else
-                {
-                    ParseSystemInformation(systemInformation, context);
+                    case JournalSystemInformationType.RevitGraphicsInformation:
+                        ParseGraphicsInformation(systemInformation);
+                        break;
+                    case JournalSystemInformationType.SystemSettings:
+                        ParseSystemSettingsInformation(systemInformation, context);
+                        break;
+                    case JournalSystemInformationType.RevitLicense:
+                        ParseLicenseInformation(systemInformation, context);
+                        break;
+                    default:
+                        ParseSystemInformation(systemInformation, context);
+                        break;
                 }
 
                 break;
@@ -1790,6 +1796,59 @@ internal static class JournalLineParser
         line.Key = payload[..separatorIndex].Trim();
         var value = payload[(separatorIndex + 1)..].Trim();
         line.Value = value.Length == 0 ? null : value;
+    }
+
+    /// <summary>
+    /// Extracts inverted key/value fields from a SystemSettings record (value=key).
+    /// </summary>
+    /// <param name="line">System-information record.</param>
+    /// <param name="context">Shared parse context.</param>
+    private static void ParseSystemSettingsInformation(
+        JournalSystemInformationLine line,
+        JournalParseContext context)
+    {
+        var payload = JournalRecordBuilder.GetStartupInformationPayload(line.RawText);
+        if (payload is null)
+        {
+            return;
+        }
+
+        var separatorIndex = payload.IndexOf('=');
+        if (separatorIndex > 0 && separatorIndex < payload.Length - 1)
+        {
+            line.Value = payload[..separatorIndex].Trim();
+            line.Key = payload[(separatorIndex + 1)..].Trim();
+        }
+
+        context.SystemSettingsItemNumber ??= context.SystemInformationItemNumber++;
+        line.ItemNumber = context.SystemSettingsItemNumber;
+    }
+
+    /// <summary>
+    /// Extracts key/value fields from a delayed-start License record.
+    /// </summary>
+    /// <param name="line">System-information record.</param>
+    /// <param name="context">Shared parse context.</param>
+    private static void ParseLicenseInformation(
+        JournalSystemInformationLine line,
+        JournalParseContext context)
+    {
+        var payload = JournalRecordBuilder.GetStartupInformationPayload(line.RawText);
+        if (payload is null)
+        {
+            return;
+        }
+
+        var separatorIndex = payload.IndexOf(": ", StringComparison.Ordinal);
+        if (separatorIndex > 0)
+        {
+            line.Key = payload[..separatorIndex].Trim();
+            var value = payload[(separatorIndex + 2)..].Trim();
+            line.Value = value.Length == 0 ? null : value;
+        }
+
+        context.LicenseItemNumber ??= context.SystemInformationItemNumber++;
+        line.ItemNumber = context.LicenseItemNumber;
     }
 
     /// <summary>

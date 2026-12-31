@@ -66,6 +66,11 @@ internal sealed class JournalParseContext
     public JournalTaskDialogLine? LastTaskDialogLine { get; set; }
 
     /// <summary>
+    /// Gets or sets the journal-wide item number assigned to the startup RevitLicense section.
+    /// </summary>
+    public int? LicenseItemNumber { get; set; }
+
+    /// <summary>
     /// Gets or sets the parsed machine name.
     /// </summary>
     public string? MachineName { get; set; }
@@ -125,6 +130,11 @@ internal sealed class JournalParseContext
     /// and is intentionally shared across section types.
     /// </remarks>
     public int SystemInformationItemNumber { get; set; }
+
+    /// <summary>
+    /// Gets or sets the journal-wide item number assigned to the startup SystemSettings section.
+    /// </summary>
+    public int? SystemSettingsItemNumber { get; set; }
 
     /// <summary>
     /// Gets or sets the parsed username (typically from directive records).

@@ -49,11 +49,17 @@ internal static class JournalRecordBuilder
             // 4) fallback to misc command
             if (TryCreateNewRecord(line, state, records))
             {
+                if (records[^1] is not JournalTimeStampLine)
+                {
+                    state.CurrentStartupInformationType = JournalSystemInformationType.Unknown;
+                }
+
                 continue;
             }
 
             if (TryAppendContinuation(line, records))
             {
+                state.CurrentStartupInformationType = JournalSystemInformationType.Unknown;
                 continue;
             }
 
@@ -170,6 +176,40 @@ internal static class JournalRecordBuilder
             return;
         }
 
+        if (!state.SystemInformationStarted)
+        {
+            if (line.Contains(":< SystemSettings:", StringComparison.Ordinal))
+            {
+                state.CurrentStartupInformationType = JournalSystemInformationType.SystemSettings;
+                records.Add(new JournalCommentLine(state.PhysicalLineNumber, line, state.CurrentBlock));
+                return;
+            }
+
+            if (state.CurrentStartupInformationType == JournalSystemInformationType.SystemSettings &&
+                HasSystemSettingsPayload(line))
+            {
+                records.Add(new JournalSystemInformationLine(
+                    state.PhysicalLineNumber,
+                    line,
+                    state.CurrentBlock,
+                    JournalSystemInformationType.SystemSettings));
+                return;
+            }
+
+            if (state.CurrentStartupInformationType == JournalSystemInformationType.RevitLicense &&
+                HasLicensePayload(line))
+            {
+                records.Add(new JournalSystemInformationLine(
+                    state.PhysicalLineNumber,
+                    line,
+                    state.CurrentBlock,
+                    JournalSystemInformationType.RevitLicense));
+                return;
+            }
+
+            state.CurrentStartupInformationType = JournalSystemInformationType.Unknown;
+        }
+
         if (line.StartsWith("' ", StringComparison.Ordinal) &&
             previous is JournalCommentLine &&
             !line.Contains(":<", StringComparison.Ordinal))
@@ -284,6 +324,75 @@ internal static class JournalRecordBuilder
         return separatorIndex > 0 &&
                payload[..separatorIndex].Any(char.IsLetter) &&
                (separatorIndex + 1 >= payload.Length || payload[separatorIndex + 1] != '<');
+    }
+
+    /// <summary>
+    /// Extracts the payload following the <c>:&lt;</c> marker from a startup comment line.
+    /// </summary>
+    /// <param name="rawText">Raw or normalized record text.</param>
+    /// <returns>Trimmed payload, or <see langword="null"/> when no marker is present.</returns>
+    internal static string? GetStartupInformationPayload(string rawText)
+    {
+        var text = rawText.Length > 0 && rawText[0] == '\''
+            ? rawText[1..]
+            : rawText;
+
+        var markerIndex = text.IndexOf(":< ", StringComparison.Ordinal);
+
+        if (markerIndex <= 0 ||
+            !text[..markerIndex].All(c => char.IsWhiteSpace(c) || char.IsDigit(c)))
+        {
+            return null;
+        }
+
+        var payload = text[(markerIndex + 3)..].Trim();
+        return payload.Length == 0 ? null : payload;
+    }
+
+    /// <summary>
+    /// License keys observed after "Delayed start".
+    /// </summary>
+    private static readonly HashSet<string> LicenseKeys = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "License mode", "Status", "Type", "Usage", "Behavior", "Expiration"
+    };
+
+    /// <summary>
+    /// Determines whether a startup comment line carries an inverted value=key SystemSettings entry.
+    /// </summary>
+    /// <param name="line">Normalized input line.</param>
+    private static bool HasSystemSettingsPayload(string line)
+    {
+        var payload = GetStartupInformationPayload(line);
+        if (payload is null)
+        {
+            return false;
+        }
+
+        var separatorIndex = payload.IndexOf('=');
+        if (separatorIndex <= 0 || separatorIndex == payload.Length - 1)
+        {
+            return false;
+        }
+
+        var key = payload[(separatorIndex + 1)..].Trim();
+        return key.Length > 0 && key.All(c => char.IsLetterOrDigit(c) || c == '_');
+    }
+
+    /// <summary>
+    /// Determines whether a startup comment line carries a known License key/value entry.
+    /// </summary>
+    /// <param name="line">Normalized input line.</param>
+    private static bool HasLicensePayload(string line)
+    {
+        var payload = GetStartupInformationPayload(line);
+        if (payload is null)
+        {
+            return false;
+        }
+
+        var separatorIndex = payload.IndexOf(": ", StringComparison.Ordinal);
+        return separatorIndex > 0 && LicenseKeys.Contains(payload[..separatorIndex].Trim());
     }
 
     /// <summary>
@@ -427,6 +536,11 @@ internal static class JournalRecordBuilder
         if (IsTimeStampStart(line))
         {
             state.CurrentBlock++;
+            state.CurrentStartupInformationType =
+                !state.SystemInformationStarted &&
+                line.Contains(":< Delayed start", StringComparison.Ordinal)
+                    ? JournalSystemInformationType.RevitLicense
+                    : JournalSystemInformationType.Unknown;
             records.Add(new JournalTimeStampLine(state.PhysicalLineNumber, line, state.CurrentBlock));
             return true;
         }
@@ -592,6 +706,12 @@ internal sealed class JournalRecordBuilderState
     /// Gets or sets the current system-information section type.
     /// </summary>
     public JournalSystemInformationType CurrentSystemInformationType { get; set; } =
+        JournalSystemInformationType.Unknown;
+
+    /// <summary>
+    /// Gets or sets the active startup system-information section (before the OS section).
+    /// </summary>
+    public JournalSystemInformationType CurrentStartupInformationType { get; set; } =
         JournalSystemInformationType.Unknown;
 
     /// <summary>
