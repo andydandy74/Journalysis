@@ -12,6 +12,8 @@ namespace Journalysis.Core.Analysis;
 /// <remarks>
 /// Detection is heuristic and based on command/UI open triggers, nearby data records
 /// carrying file names, and a subsequent load-completion marker pattern.
+/// Current scope is project documents (.rvt): .rfa family documents (for example those
+/// opened via openFromModelPath) are not captured.
 /// </remarks>
 internal static class LoadedModelAnalyzer
 {

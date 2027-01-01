@@ -762,6 +762,7 @@ public sealed class Journal
 
     /// <summary>
     /// Gets loaded-model sequences inferred from commands/UI events.
+    /// Currently only project documents (.rvt) are covered; .rfa family documents are not detected.
     /// Analysis is performed on first access and then cached.
     /// </summary>
     public IReadOnlyList<LoadedModel> LoadedModels =>
